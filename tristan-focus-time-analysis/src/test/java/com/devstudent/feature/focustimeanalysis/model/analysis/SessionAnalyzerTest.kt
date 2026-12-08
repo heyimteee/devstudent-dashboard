@@ -1,0 +1,186 @@
+package com.devstudent.feature.focustimeanalysis.model.analysis
+
+import com.devstudent.feature.focustimeanalysis.model.Session
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SessionAnalyzerTest {
+
+    private val zone = ZoneId.of("Asia/Jakarta")
+    private val analyzer = SessionAnalyzer(zone)
+    private val now: Instant = Instant.parse("2026-03-20T15:00:00Z")
+
+    private fun session(id: Long, title: String = "PAM", start: String, end: String? = null): Session =
+        Session(
+            id = id,
+            title = title,
+            start = Instant.parse(start),
+            end = end?.let { Instant.parse(it) },
+        )
+
+    @Test
+    fun emptyHistoryReturnsZeroedReport() {
+        val report = analyzer.analyze(emptyList(), AnalysisPeriod.WEEK, now)
+
+        assertEquals(Duration.ZERO, report.total)
+        assertEquals(0, report.sessionCount)
+        assertEquals(0, report.currentStreak)
+        assertEquals(5, report.dailySeries.size)
+        assertNull(report.bestDay)
+        assertNull(report.longestSession)
+        assertNull(report.topActivity)
+        assertNull(report.busiestWeekday)
+    }
+
+    @Test
+    fun totalsAndBestDayUseLocalDays() {
+        val sessions = listOf(
+            session(1, start = "2026-03-16T02:00:00Z", end = "2026-03-16T03:00:00Z"),
+            session(2, start = "2026-03-16T06:00:00Z", end = "2026-03-16T07:00:00Z"),
+            session(3, start = "2026-03-17T02:00:00Z", end = "2026-03-17T05:00:00Z"),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        assertEquals(Duration.ofHours(5), report.total)
+        assertEquals(LocalDate.of(2026, 3, 17), report.bestDay?.date)
+        assertEquals(Duration.ofHours(3), report.bestDay?.duration)
+        assertEquals(3, report.sessionCount)
+        assertEquals(Duration.ofHours(1), report.dailyAverage)
+    }
+
+    @Test
+    fun sessionAcrossMidnightSplitsIntoTwoDays() {
+        val sessions = listOf(
+            session(1, start = "2026-03-18T16:30:00Z", end = "2026-03-18T17:30:00Z"),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        val wednesday = report.dailySeries.first { it.date == LocalDate.of(2026, 3, 18) }
+        val thursday = report.dailySeries.first { it.date == LocalDate.of(2026, 3, 19) }
+        assertEquals(Duration.ofMinutes(30), wednesday.duration)
+        assertEquals(Duration.ofMinutes(30), thursday.duration)
+        assertEquals(Duration.ofHours(1), report.total)
+    }
+
+    @Test
+    fun periodBoundariesRespectWeekAndMonth() {
+        val sessions = listOf(
+            session(1, start = "2026-03-13T02:00:00Z", end = "2026-03-13T03:00:00Z"),
+        )
+
+        assertEquals(Duration.ZERO, analyzer.analyze(sessions, AnalysisPeriod.WEEK, now).total)
+
+        val month = analyzer.analyze(sessions, AnalysisPeriod.MONTH, now)
+        assertEquals(Duration.ofHours(1), month.total)
+        assertEquals(Duration.ZERO, month.weekTotal)
+        assertEquals(Duration.ofHours(1), month.monthTotal)
+    }
+
+    @Test
+    fun longestSessionKeepsTitleAndDuration() {
+        val sessions = listOf(
+            session(1, "Reading", "2026-03-16T02:00:00Z", "2026-03-16T02:30:00Z"),
+            session(2, "Thesis", "2026-03-17T02:00:00Z", "2026-03-17T04:30:00Z"),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        assertEquals("Thesis", report.longestSession?.session?.title)
+        assertEquals(Duration.ofMinutes(150), report.longestSession?.duration)
+    }
+
+    @Test
+    fun topActivityIgnoresCaseAndSpacing() {
+        val sessions = listOf(
+            session(1, "pam", "2026-03-16T02:00:00Z", "2026-03-16T03:00:00Z"),
+            session(2, " PAM ", "2026-03-17T02:00:00Z", "2026-03-17T04:00:00Z"),
+            session(3, "Thesis", "2026-03-18T02:00:00Z", "2026-03-18T03:30:00Z"),
+        )
+
+        val activity = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now).topActivity
+
+        assertEquals("pam", activity?.title)
+        assertEquals(Duration.ofHours(3), activity?.duration)
+    }
+
+    @Test
+    fun productiveTimeOfDayUsesSessionStart() {
+        val sessions = listOf(
+            session(1, "Morning", "2026-03-16T02:00:00Z", "2026-03-16T04:00:00Z"),
+            session(2, "Evening", "2026-03-18T12:00:00Z", "2026-03-18T15:00:00Z"),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        assertEquals(TimeOfDay.EVENING, report.topTimeOfDay?.timeOfDay)
+        assertEquals(Duration.ofHours(3), report.topTimeOfDay?.duration)
+    }
+
+    @Test
+    fun streakCountsBackFromToday() {
+        val sessions = listOf(
+            session(1, "Monday", "2026-03-16T02:00:00Z", "2026-03-16T03:00:00Z"),
+            session(2, "Wednesday", "2026-03-18T02:00:00Z", "2026-03-18T03:00:00Z"),
+            session(3, "Thursday", "2026-03-19T02:00:00Z", "2026-03-19T03:00:00Z"),
+            session(4, "Friday", "2026-03-20T02:00:00Z", "2026-03-20T03:00:00Z"),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        assertEquals(3, report.currentStreak)
+    }
+
+    @Test
+    fun streakEndsAtYesterdayWhenTodayIsEmpty() {
+        val sessions = listOf(
+            session(1, "Wednesday", "2026-03-18T02:00:00Z", "2026-03-18T03:00:00Z"),
+            session(2, "Thursday", "2026-03-19T02:00:00Z", "2026-03-19T03:00:00Z"),
+        )
+
+        assertEquals(2, analyzer.analyze(sessions, AnalysisPeriod.WEEK, now).currentStreak)
+    }
+
+    @Test
+    fun runningSessionCountsUpToNow() {
+        val sessions = listOf(
+            session(1, start = "2026-03-20T14:00:00Z"),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        assertEquals(Duration.ofHours(1), report.total)
+        assertEquals(1, report.sessionCount)
+        assertEquals(1, report.currentStreak)
+    }
+
+    @Test
+    fun busiestWeekdayUsesAveragePerOccurrence() {
+        val sessions = listOf(
+            session(1, "Saturday", "2026-03-07T02:00:00Z", "2026-03-07T04:00:00Z"),
+            session(2, "Monday", "2026-03-02T02:00:00Z", "2026-03-02T03:00:00Z"),
+            session(3, "Monday", "2026-03-09T02:00:00Z", "2026-03-09T03:00:00Z"),
+        )
+
+        val weekday = analyzer.analyze(sessions, AnalysisPeriod.MONTH, now).busiestWeekday
+
+        assertEquals(DayOfWeek.SATURDAY, weekday?.dayOfWeek)
+        assertEquals(Duration.ofHours(2), weekday?.average)
+    }
+
+    @Test
+    fun monthBuildsWeeklySeriesUntilToday() {
+        val report = analyzer.analyze(emptyList(), AnalysisPeriod.MONTH, now)
+
+        assertEquals(3, report.weeklySeries.size)
+        assertEquals(LocalDate.of(2026, 3, 1), report.weeklySeries.first().start)
+        assertEquals(LocalDate.of(2026, 3, 15), report.weeklySeries.last().start)
+    }
+}
