@@ -85,6 +85,12 @@ Sessions still running count up to the current instant.
 - The last seven days and insights charts normalise to at least a thirty minute scale, so a one minute day looks like one minute.
 - Motion is short and physical: 220 ms transitions with a strong ease out, press scale on the two primary actions, a breathing dot while a session runs.
 
+## Demo data
+
+Debug builds show a "Load 3 months of demo data" action under the new session form. It replaces every saved session with about three months of generated sessions: quiet weekends, a few rest days, varied titles, and morning, afternoon and evening starts. Release builds never expose it.
+
+The generator lives in `model/demo/DemoDataSeeder.kt`. Unit tests cover the quarter range, the absence of overlaps, and determinism. Use it before a demo, then start a real session if you want a live timer on screen.
+
 ## Testing
 
 ```bash

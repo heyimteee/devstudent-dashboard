@@ -21,6 +21,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -94,6 +95,7 @@ fun TrackRoute(modifier: Modifier = Modifier) {
         onStart = viewModel::start,
         onFinish = viewModel::finish,
         onDiscard = viewModel::discard,
+        onSeedDemoData = viewModel::seedDemoData,
         modifier = modifier,
     )
 }
@@ -104,6 +106,7 @@ fun TrackScreen(
     onStart: (String) -> Unit,
     onFinish: () -> Unit,
     onDiscard: () -> Unit,
+    onSeedDemoData: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
@@ -130,6 +133,9 @@ fun TrackScreen(
             onFinish = onFinish,
             onDiscard = onDiscard,
         )
+        if (uiState.demoEnabled) {
+            DemoDataAction(onSeed = onSeedDemoData)
+        }
         Spacer(Modifier.height(36.dp))
         HistorySection(uiState)
         Spacer(Modifier.height(36.dp))
@@ -442,6 +448,54 @@ private fun ActionPill(text: String, onClick: () -> Unit) {
             text = text,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
             color = FocusColors.OnAccent,
+        )
+    }
+}
+
+@Composable
+private fun DemoDataAction(onSeed: () -> Unit) {
+    var confirm by remember { mutableStateOf(false) }
+
+    TextButton(
+        onClick = { confirm = true },
+        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+    ) {
+        Text(
+            text = "Load 3 months of demo data",
+            style = MaterialTheme.typography.labelMedium,
+            color = FocusColors.AccentText,
+        )
+    }
+
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            containerColor = FocusColors.Raised,
+            titleContentColor = FocusColors.Ink,
+            textContentColor = FocusColors.Muted,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Load demo data?") },
+            text = {
+                Text(
+                    "This replaces every saved session with three months of generated sessions. " +
+                        "The action only exists in debug builds.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirm = false
+                        onSeed()
+                    },
+                ) {
+                    Text("Load", color = FocusColors.AccentText)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) {
+                    Text("Cancel", color = FocusColors.Muted)
+                }
+            },
         )
     }
 }

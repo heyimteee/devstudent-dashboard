@@ -19,5 +19,6 @@ data class TrackUiState(
     val history: List<DayHistory> = emptyList(),
     val today: LocalDate = LocalDate.now(),
     val zone: ZoneId = ZoneId.systemDefault(),
+    val demoEnabled: Boolean = false,
     val loaded: Boolean = false,
 )

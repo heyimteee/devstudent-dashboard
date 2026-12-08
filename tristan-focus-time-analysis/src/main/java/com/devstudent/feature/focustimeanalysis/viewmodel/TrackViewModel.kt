@@ -1,5 +1,6 @@
 package com.devstudent.feature.focustimeanalysis.viewmodel
 
+import android.content.pm.ApplicationInfo
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -11,6 +12,7 @@ import com.devstudent.feature.focustimeanalysis.model.Session
 import com.devstudent.feature.focustimeanalysis.model.SessionRepository
 import com.devstudent.feature.focustimeanalysis.model.analysis.DayTotal
 import com.devstudent.feature.focustimeanalysis.model.analysis.SessionSlicer
+import com.devstudent.feature.focustimeanalysis.model.demo.DemoDataSeeder
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -28,6 +30,7 @@ import kotlinx.coroutines.launch
 class TrackViewModel(
     private val repository: SessionRepository,
     private val clock: Clock,
+    private val demoSeeder: DemoDataSeeder?,
 ) : ViewModel() {
 
     private val zone: ZoneId = clock.zone
@@ -40,7 +43,7 @@ class TrackViewModel(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = TrackUiState(zone = zone),
+            initialValue = TrackUiState(zone = zone, demoEnabled = demoSeeder != null),
         )
 
     init {
@@ -73,6 +76,14 @@ class TrackViewModel(
     fun discard() {
         val running = sessions.value.firstOrNull(Session::isRunning) ?: return
         viewModelScope.launch { repository.discard(running.id) }
+    }
+
+    fun seedDemoData() {
+        val seeder = demoSeeder ?: return
+        viewModelScope.launch {
+            repository.replaceAll(seeder.generate(clock.instant(), clock.zone))
+            now.value = clock.millis()
+        }
     }
 
     private fun syncTicker(running: Boolean) {
@@ -146,6 +157,7 @@ class TrackViewModel(
             history = history,
             today = today,
             zone = zone,
+            demoEnabled = demoSeeder != null,
             loaded = true,
         )
     }
@@ -155,9 +167,11 @@ class TrackViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = requireNotNull(this[APPLICATION_KEY])
+                val debuggable = application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
                 TrackViewModel(
                     repository = FocusTimeDependencies.sessions(application),
                     clock = Clock.systemDefaultZone(),
+                    demoSeeder = if (debuggable) DemoDataSeeder() else null,
                 )
             }
         }

@@ -19,3 +19,10 @@ fun SessionEntity.toSession(): Session = Session(
     start = Instant.ofEpochMilli(startEpochMillis),
     end = endEpochMillis?.let(Instant::ofEpochMilli),
 )
+
+fun Session.toNewEntity(): SessionEntity = SessionEntity(
+    id = 0,
+    title = title,
+    startEpochMillis = start.toEpochMilli(),
+    endEpochMillis = end?.toEpochMilli(),
+)

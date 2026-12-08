@@ -14,11 +14,17 @@ interface SessionDao {
     @Insert
     suspend fun insert(session: SessionEntity): Long
 
-    @Query("UPDATE sessions SET endEpochMillis = :endEpochMillis WHERE id = :id")
-    suspend fun finish(id: Long, endEpochMillis: Long)
+    @Insert
+    suspend fun insertAll(sessions: List<SessionEntity>)
 
     @Query("DELETE FROM sessions WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("DELETE FROM sessions")
+    suspend fun deleteAll()
+
+    @Query("UPDATE sessions SET endEpochMillis = :endEpochMillis WHERE id = :id")
+    suspend fun finish(id: Long, endEpochMillis: Long)
 
     @Query("UPDATE sessions SET endEpochMillis = :endEpochMillis WHERE endEpochMillis IS NULL")
     suspend fun finishRunning(endEpochMillis: Long)
