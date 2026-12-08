@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Manifest for the Focus Time Analytics feature (Tristan).
+    It is merged into the app manifest automatically.
+
+    The INTERNET permission is already granted by :app, so you do not need it here.
+    Add ONLY the extra permissions your feature needs, e.g. for location:
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+</manifest>
