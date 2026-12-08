@@ -284,29 +284,9 @@ Each teammate who runs your feature needs to put their own key in their own `loc
 
 ## 9. Git workflow
 
-```bash
-# 1. Start from the latest main
-git checkout main
-git pull
+Never push to `main`. Make a branch, work in your folder, commit, push, and open a Pull Request. Tristan reviews and merges it.
 
-# 2. Create your branch (once): feature/<your-folder-name>
-git checkout -b feature/surya-github-trends
-
-# 3. Work, then commit only your folder
-git add surya-github-trends/
-git commit -m "feat(github-trends): fetch trending repos"
-git push -u origin feature/surya-github-trends
-
-# 4. Open a Pull Request into main on GitHub
-```
-
-Before opening a PR:
-
-- `git status` should show changes **only** inside your folder.
-- The app builds and runs (`Run ▶`), and the other 6 buttons still work.
-- Pull `main` regularly (`git pull origin main`) to keep your branch up to date.
-
-Android Studio has all of this in its UI too: the **Git** menu, the **Commit** tool window (`Ctrl/Cmd+K`), and **Push** (`Ctrl/Cmd+Shift+K`).
+**Read [CONTRIBUTING.md](CONTRIBUTING.md) before your first commit.** It has the exact commands, naming rules, PR checklist, and fixes for common Git mistakes.
 
 ---
 
