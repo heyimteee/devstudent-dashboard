@@ -28,6 +28,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+        // Required because the feature modules use it (java.time below Android 8).
+        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         compose = true
@@ -35,6 +37,8 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
+
     // Feature modules - each one exposes a single <Feature>Main() composable.
     implementation(project(":surya-github-trends"))
     implementation(project(":reina-weather-conditions"))

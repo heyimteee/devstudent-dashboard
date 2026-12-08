@@ -1,19 +1,10 @@
-// ============================================================================
-// Repo Trend Analyzer - feature module owned by Surya
-// ============================================================================
-// This build file belongs to Surya. You MAY add the dependencies your feature
-// needs at the bottom of the `dependencies` block (Retrofit, Room, etc. are
-// already declared in gradle/libs.versions.toml, so prefer `libs.xxx`).
-//
-// Do NOT remove the baseline dependencies or change `namespace`, otherwise the
-// dashboard (:app) will no longer be able to open your feature.
-// ============================================================================
+// Repo Trend Analyzer (Surya) - already configured, please DO NOT EDIT.
+// Everything this feature needs is switched on below.
+// Need another library? Ask Tristan.
 
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.compose)
-    // Need Room? Uncomment the line below (and see the Room deps further down).
-    // alias(libs.plugins.ksp)
 }
 
 android {
@@ -29,6 +20,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+        // Makes java.time (LocalDate, Duration, ...) work below Android 8.
+        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         compose = true
@@ -36,24 +29,24 @@ android {
 }
 
 dependencies {
-    // ---- Baseline (shared by every feature, do not remove) ----------------
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
+
+    // Compose UI, ViewModel, coroutines
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    // ---- Your feature's own dependencies (add what you need) -------------
-    // Network (Retrofit + Gson):
-    // implementation(libs.retrofit)
-    // implementation(libs.retrofit.converter.gson)
-    // implementation(libs.okhttp.logging.interceptor)
-    //
-    // Local database (Room) - also uncomment `alias(libs.plugins.ksp)` above:
-    // implementation(libs.androidx.room.runtime)
-    // implementation(libs.androidx.room.ktx)
-    // ksp(libs.androidx.room.compiler)
+    // Network: Retrofit + Gson
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp.logging.interceptor)
+
+    // Unit tests
+    testImplementation(libs.junit)
 }

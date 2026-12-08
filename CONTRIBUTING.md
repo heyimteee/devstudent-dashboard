@@ -9,7 +9,7 @@ Set up the app first by following the [README](README.md#2-set-up-in-android-stu
 ## The rules
 
 1. **Never push to `main`.** Every change goes through a Pull Request (PR).
-2. **Only change files inside your own folder.** Need a change in `app/`, `gradle/`, or another shared file? Ask Tristan.
+2. **Only change files inside your own folder, and leave its `build.gradle.kts` alone.** It's already configured. Need another library, or a change in `app/`, `gradle/`, or another shared file? Ask Tristan.
 3. **Never delete, rename, or move your `<Feature>Main.kt`** or its `<Feature>Main()` function.
 4. **Never commit API keys or passwords.** This repo is public. See [API keys](README.md#8-api-keys-never-commit-them).
 5. **`main` must always build and run.** Don't open a PR for review if the app doesn't start.
@@ -92,7 +92,7 @@ Not finished but want feedback? Choose **Create draft pull request**, then click
 
 **Check before you ask for review:**
 
-- [ ] **Files changed** shows only files in my folder
+- [ ] **Files changed** shows only files in my folder, and not `build.gradle.kts`
 - [ ] The app builds, my feature works, and the dashboard still opens
 - [ ] There are no API keys in the code
 - [ ] My feature shows a message instead of crashing when there's no internet or no API key (if it uses an API)
