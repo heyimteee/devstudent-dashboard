@@ -31,6 +31,8 @@ import com.devstudent.feature.focustimeanalysis.view.theme.FocusColors
 import com.devstudent.feature.focustimeanalysis.view.theme.FocusEaseOut
 import java.time.Duration
 
+private const val MINIMUM_SCALE_MILLIS = 30L * 60L * 1000L
+
 data class ChartBar(
     val label: String,
     val value: Duration,
@@ -39,7 +41,8 @@ data class ChartBar(
 
 @Composable
 fun BarChart(bars: List<ChartBar>, modifier: Modifier = Modifier) {
-    val maxMillis = bars.maxOfOrNull { it.value.toMillis() }?.coerceAtLeast(1L) ?: 1L
+    val maxMillis = bars.maxOfOrNull { it.value.toMillis() }
+        ?.coerceAtLeast(MINIMUM_SCALE_MILLIS) ?: MINIMUM_SCALE_MILLIS
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -49,7 +52,7 @@ fun BarChart(bars: List<ChartBar>, modifier: Modifier = Modifier) {
                 bar = bar,
                 index = index,
                 maxMillis = maxMillis,
-                showValue = bar.highlighted || bars.size <= 5,
+                showValue = !bar.value.isZero && (bar.highlighted || bars.size <= 5),
                 modifier = Modifier.weight(1f),
             )
         }
