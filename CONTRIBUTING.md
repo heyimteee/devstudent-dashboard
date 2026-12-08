@@ -2,18 +2,36 @@
 
 Every change to this project follows the same path:
 
-**update `main` → make a branch → work in your folder → commit → push → open a PR → review → merge**
+**open an issue → make a branch → work in your folder → commit → push → open a PR → review → merge → the issue closes**
 
 Set up the app first by following the [README](README.md#2-set-up-in-android-studio-step-by-step).
 
 ## The rules
 
-1. **Never push to `main`.** Every change goes through a Pull Request (PR).
-2. **Only change files inside your own folder, and leave its `build.gradle.kts` alone.** It's already configured. Need another library, or a change in `app/`, `gradle/`, or another shared file? Ask Tristan.
-3. **Never delete, rename, or move your `<Feature>Main.kt`** or its `<Feature>Main()` function.
-4. **Never commit API keys or passwords.** This repo is public. See [API keys](README.md#8-api-keys-never-commit-them).
-5. **`main` must always build and run.** Don't open a PR for review if the app doesn't start.
-6. **Tristan ([@heyimteee](https://github.com/heyimteee)) reviews and merges every PR.** Don't merge your own.
+1. **Every change starts as an issue, and every issue is atomic.** One issue describes one piece of work. See [Issues first](#issues-first).
+2. **Never push to `main`.** Every change goes through a Pull Request (PR).
+3. **Only change files inside your own folder, and leave its `build.gradle.kts` alone.** It's already configured. Need another library, or a change in `app/`, `gradle/`, or another shared file? Ask Tristan.
+4. **Never delete, rename, or move your `<Feature>Main.kt`** or its `<Feature>Main()` function.
+5. **Never commit API keys or passwords.** This repo is public. See [API keys](README.md#8-api-keys-never-commit-them).
+6. **`main` must always build and run.** Don't open a PR for review if the app doesn't start.
+7. **Tristan ([@heyimteee](https://github.com/heyimteee)) reviews and merges every PR.** Don't merge your own.
+
+## Issues first
+
+Every piece of work starts as an issue. An issue is atomic when it can be finished, reviewed, and merged on its own.
+
+1. **Check for an existing issue.** Search the [issue list](https://github.com/heyimteee/devstudent-dashboard/issues) before creating a new one.
+2. **Create the issue** with the same `type(feature): summary` format as commits. Write the scope and a short acceptance checklist.
+3. **Claim it.** Comment that you are taking it and assign yourself so nobody duplicates the work.
+4. **Keep it small.** If the issue needs more than a couple of days, split it. "Fetch the data" and "draw the chart" are two issues, not one.
+5. **Open the PR from that issue.** In the PR description write `Closes #12` (use your issue number). Merging then closes the issue automatically.
+6. **After the merge**, check that the issue closed. If it did not, close it with a comment pointing at the PR.
+
+Create issues on GitHub, or from the terminal:
+
+```bash
+gh issue create --title "feat(github-trends): fetch trending repos" --label feature
+```
 
 ## Before your first change (once)
 
@@ -29,7 +47,7 @@ git config user.email "your-noreply-address@users.noreply.github.com"
 
 The examples use Surya's folder. Replace it with yours.
 
-### 1. Update `main`
+### 1. Pick an issue and update `main`
 
 ```bash
 git switch main
@@ -38,7 +56,7 @@ git pull
 
 ### 2. Make a branch
 
-Name it `<your-name>/<what-you-are-doing>`, and use a new branch for each piece of work.
+Name it `<your-name>/<what-you-are-doing>`, and use a new branch for each issue.
 
 ```bash
 git switch -c surya/fetch-repos
@@ -85,13 +103,14 @@ git push -u origin surya/fetch-repos
 1. Open the [repo on GitHub](https://github.com/heyimteee/devstudent-dashboard) and click **Compare & pull request**.
 2. Check that the base branch is `main`.
 3. Use the same title format as commits, e.g. `feat(github-trends): show top languages chart`.
-4. In the description, write what you changed and how to test it. Add a screenshot if the UI changed.
+4. In the description, write what you changed, how to test it, and `Closes #12` with your issue number. Add a screenshot if the UI changed.
 5. Click **Create pull request**. Tristan is asked to review automatically.
 
 Not finished but want feedback? Choose **Create draft pull request**, then click **Ready for review** when it's done.
 
 **Check before you ask for review:**
 
+- [ ] The PR links its issue with `Closes #<number>`
 - [ ] **Files changed** shows only files in my folder, and not `build.gradle.kts`
 - [ ] The app builds, my feature works, and the dashboard still opens
 - [ ] There are no API keys in the code
@@ -104,7 +123,7 @@ Not finished but want feedback? Choose **Create draft pull request**, then click
 - Reply to review comments so it's clear what you fixed.
 - After the merge, go back to step 1 and start a new branch for your next piece of work.
 
-Keep PRs small. One working piece, such as "fetch the data" or "show the chart", is much easier to review than a whole feature.
+Keep issues and PRs small. One working piece, such as "fetch the data" or "show the chart", is much easier to review than a whole feature.
 
 ## When something goes wrong
 
