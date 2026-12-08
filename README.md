@@ -14,7 +14,7 @@ The project has no CRUD and no authentication. Each feature fetches external or 
 4. [Project structure](#4-project-structure)
 5. [How a feature is linked to the dashboard](#5-how-a-feature-is-linked-to-the-dashboard)
 6. [MVVM inside your module](#6-mvvm-inside-your-module)
-7. [Adding libraries](#7-adding-libraries)
+7. [Libraries (already set up)](#7-libraries-already-set-up)
 8. [API keys (never commit them)](#8-api-keys-never-commit-them)
 9. [Git workflow](#9-git-workflow)
 10. [Troubleshooting](#10-troubleshooting)
@@ -125,7 +125,7 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The command l
 
 ## 3. Team rules
 
-1. **Only edit files inside your own folder** (see the table above). Everything else (`app/`, `gradle/`, `settings.gradle.kts`, root `build.gradle.kts`, this README) is shared and maintained by the integrator (Tristan). If you need a change there, ask.
+1. **Only edit files inside your own folder** (see the table above). Everything else (`app/`, `gradle/`, `settings.gradle.kts`, every `build.gradle.kts` including the one in your folder, this README) is shared and maintained by the integrator (Tristan). If you need a change there, ask.
 2. **Never delete, rename, or move your `<Feature>Main.kt` file or its `<Feature>Main()` function.** This is your feature's "main" file. The dashboard calls it to show your page, and it is **already linked** to the app, so you don't have to register anything.
 3. Use `<Feature>Main()` as the root UI of your feature. Build your screens from there.
 4. **Keep the MVVM structure** (`model/`, `view/`, `viewmodel/`). Inside it you can add as many files and sub-packages as you want.
@@ -160,7 +160,7 @@ Every feature module has the same skeleton. The example below is Surya's:
 
 ```
 surya-github-trends/
-├── build.gradle.kts                 # Your dependencies
+├── build.gradle.kts                 # Already configured, do not edit
 ├── README.md                        # Your feature brief
 └── src/main/
     ├── AndroidManifest.xml          # Extra permissions (if any)
@@ -218,23 +218,17 @@ This structure also follows the **Report Structuring Guide** (UI layer, ViewMode
 
 ---
 
-## 7. Adding libraries
+## 7. Libraries (already set up)
 
-Common libraries are already declared in `gradle/libs.versions.toml`. Enable the ones you need in **your module's** `build.gradle.kts`, where they are already written out as comments:
+**You don't need to edit any `build.gradle.kts`, including the one in your folder.** Everything is switched on, so you can import and use it right away:
 
-```kotlin
-// Network (Retrofit + Gson)
-implementation(libs.retrofit)
-implementation(libs.retrofit.converter.gson)
-implementation(libs.okhttp.logging.interceptor)
+| Who | Ready to use |
+|-----|--------------|
+| Everyone | Compose, Material 3, core Material icons, ViewModel, coroutines, `java.time`, JUnit |
+| Surya, Reina, Putra, Andry, Salma | Retrofit, Gson converter, OkHttp logging |
+| Tristan | Room |
 
-// Room: also uncomment `alias(libs.plugins.ksp)` in the plugins block
-implementation(libs.androidx.room.runtime)
-implementation(libs.androidx.room.ktx)
-ksp(libs.androidx.room.compiler)
-```
-
-Click **Sync Now** after editing. Need a library that isn't in the catalog? Ask the integrator to add it, so the shared file doesn't get merge conflicts.
+Need another library? Ask Tristan to add it.
 
 **Permissions:** `INTERNET` is already granted by the app. Add any other permission (e.g. location) to **your** module's `src/main/AndroidManifest.xml`. It is merged into the app automatically.
 
@@ -242,43 +236,32 @@ Click **Sync Now** after editing. Need a library that isn't in the catalog? Ask 
 
 ## 8. API keys (never commit them)
 
-Put your key in `local.properties` at the project root. This file is git-ignored, so the key stays on your machine:
+Three features have an API key set up:
 
-```properties
-NEWS_API_KEY=your_real_key_here
-```
+| Feature | Name in `local.properties` |
+|---------|----------------------------|
+| Reina: Commute & Rain Advisor | `OPENWEATHER_API_KEY` |
+| Putra: Tech News Keyword Filter | `NEWS_API_KEY` |
+| Salma: Tech Subscriptions Converter | `EXCHANGE_RATE_API_KEY` |
 
-Expose it to your code through `BuildConfig` in **your module's** `build.gradle.kts`:
+1. Open `local.properties` in the project root and add your key on a new line, without quotes. This file is git-ignored, so the key stays on your machine.
 
-```kotlin
-import java.util.Properties   // first line of the file
+   ```properties
+   NEWS_API_KEY=your_real_key_here
+   ```
 
-val localProps = Properties().apply {
-    val f = rootProject.file("local.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-}
+2. Click **Sync Project with Gradle Files**, then run the app once.
+3. Use the key in your code:
 
-android {
-    defaultConfig {
-        // ...
-        buildConfigField("String", "NEWS_API_KEY", "\"${localProps.getProperty("NEWS_API_KEY", "")}\"")
-    }
-    buildFeatures {
-        compose = true
-        buildConfig = true
-    }
-}
-```
+   ```kotlin
+   import com.devstudent.feature.technews.BuildConfig   // your module's package
 
-Use it in code:
+   val key = BuildConfig.NEWS_API_KEY
+   ```
 
-```kotlin
-import com.devstudent.feature.technews.BuildConfig   // your module's package
+Anyone who runs your feature needs a key in their own `local.properties`. Without one, the key is an empty string, so handle that case in your UI (e.g. show "API key missing").
 
-val key = BuildConfig.NEWS_API_KEY
-```
-
-Each teammate who runs your feature needs to put their own key in their own `local.properties`. Without one, the key is an empty string, so handle that case in your UI (e.g. show "API key missing").
+If your feature isn't in the table but the API you chose needs a key, ask Tristan to set it up.
 
 ---
 
@@ -297,6 +280,6 @@ Never push to `main`. Make a branch, work in your folder, commit, push, and open
 | `SDK location not found` | Open the project in Android Studio once (it creates `local.properties`), or create it with `sdk.dir=/path/to/Android/sdk`. |
 | `Failed to find target with hash string 'android-37'` | Install **SDK Platform API 37** (step 2). |
 | Gradle sync fails with a JDK / Java version error | Set **Gradle JDK** to the bundled JBR (step 4). |
-| `Unresolved reference: libs.xxx` | Check the name in `gradle/libs.versions.toml`. Dashes become dots (`retrofit-converter-gson` → `libs.retrofit.converter.gson`). Then sync again. |
+| `Unresolved reference: BuildConfig` | Run the app once to generate it, and check that you imported your own module's `BuildConfig`. |
 | Your feature page is blank / content sits under the top bar | Make sure your outermost layout uses the `modifier` passed to `<Feature>Main`. |
 | Something else is broken after `git pull` | `File → Sync Project with Gradle Files`, then `Build → Clean Project` and run again. |

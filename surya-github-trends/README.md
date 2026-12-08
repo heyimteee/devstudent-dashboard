@@ -11,7 +11,8 @@
 
 ## Rules
 
-1. Only edit files inside `surya-github-trends/`.
+1. Only edit files inside `surya-github-trends/`, except `build.gradle.kts`. It is already configured;
+   ask Tristan if you need another library.
 2. **Never delete or rename `GithubTrendsMain.kt` / `GithubTrendsMain()`.** The dashboard
    calls it to open your feature. It is already linked, so you don't need to touch `:app`.
 3. Keep the MVVM split (described below). You may add as many files and sub-packages
@@ -21,7 +22,7 @@
 
 ```
 surya-github-trends/
-├── build.gradle.kts            # your dependencies (add libs here)
+├── build.gradle.kts            # already configured, do not edit
 └── src/main/
     ├── AndroidManifest.xml     # extra permissions for your feature, if any
     └── java/com/devstudent/feature/githubtrends/
