@@ -1,39 +1,56 @@
 package com.devstudent.feature.githubtrends.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.devstudent.feature.githubtrends.model.GithubTrendsRepository
+import com.devstudent.feature.githubtrends.model.remote.LanguageTrend
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
-// ============================================================================
-//  VIEWMODEL layer (Surya)
-// ============================================================================
-//  - Holds the UI state (`uiState`) and survives configuration changes.
-//  - Receives user intents as functions (e.g. `fun refresh()`), asks the
-//    model/ layer for data, applies the feature logic, and emits new state.
-//  - Launch work with `viewModelScope.launch { ... }`. Heavy work / I/O
-//    belongs on `Dispatchers.IO` / `Dispatchers.Default` (ideally switched
-//    inside the repository with `withContext`).
-//
-//  Need a Context (e.g. for Room)? Change the parent to
-//  `AndroidViewModel(application)` - `viewModel()` in GithubTrendsMain still works.
-// ============================================================================
-
-/** Holds state and business logic for the Repo Trend Analyzer feature. */
 class GithubTrendsViewModel : ViewModel() {
+
+    private val repository = GithubTrendsRepository()
 
     private val _uiState = MutableStateFlow(GithubTrendsUiState())
 
-    /** Read-only state observed by the screen. */
     val uiState: StateFlow<GithubTrendsUiState> = _uiState.asStateFlow()
 
-    // TODO(Surya): create your repository and add intent functions, e.g.
-    // private val repository = GithubTrendsRepository()
-    //
-    // fun load() {
-    //     viewModelScope.launch {
-    //         _uiState.update { it.copy(isLoading = true) }
-    //         ...
-    //     }
-    // }
+    fun load() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+
+            val result = repository.fetchTodaysTrends()
+
+            when (result) {
+                is GithubTrendsRepository.Result.Success -> {
+                    val trends = result.data
+                    val now = LocalDateTime.now()
+                    val formatter = DateTimeFormatter.ofPattern("HH:mm:ss")
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            languageTrends = trends,
+                            lastUpdated = now.format(formatter),
+                            errorMessage = if (trends.isEmpty()) "No trending repositories today" else null
+                        )
+                    }
+                }
+                is GithubTrendsRepository.Result.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = result.message,
+                            languageTrends = emptyList()
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
