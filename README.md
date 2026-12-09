@@ -267,7 +267,7 @@ If your feature isn't in the table but the API you chose needs a key, ask Trista
 
 ## 9. Git workflow
 
-Never push to `main`. Make a branch, work in your folder, commit, push, and open a Pull Request. Tristan reviews and merges it.
+Every change starts as an atomic issue. Pick one, make a branch, work in your folder, commit, push, and open a Pull Request that says `Closes #<issue>`. Tristan reviews and merges it, and the merge closes the issue.
 
 **Read [CONTRIBUTING.md](CONTRIBUTING.md) before your first commit.** It has the exact commands, naming rules, PR checklist, and fixes for common Git mistakes.
 
