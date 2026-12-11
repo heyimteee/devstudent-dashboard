@@ -21,6 +21,10 @@ class GithubTrendsViewModel : ViewModel() {
 
     val uiState: StateFlow<GithubTrendsUiState> = _uiState.asStateFlow()
 
+    init {
+        load()
+    }
+
     fun load() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
@@ -31,7 +35,7 @@ class GithubTrendsViewModel : ViewModel() {
                 is GithubTrendsRepository.Result.Success -> {
                     val trends = result.data
                     val now = LocalDateTime.now()
-                    val formatter = DateTimeFormatter.ofPattern("HH:mm:ss")
+                    val formatter = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm:ss")
                     _uiState.update {
                         it.copy(
                             isLoading = false,
