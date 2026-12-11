@@ -3,8 +3,6 @@ package com.devstudent.feature.githubtrends.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.devstudent.feature.githubtrends.model.GithubTrendsRepository
-import com.devstudent.feature.githubtrends.model.remote.LanguageTrend
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,8 +47,7 @@ class GithubTrendsViewModel : ViewModel() {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = result.message,
-                            languageTrends = emptyList()
+                            errorMessage = result.message
                         )
                     }
                 }

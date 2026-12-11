@@ -18,13 +18,6 @@ class GithubTrendsRepository {
         data class Error(val message: String, val cause: Throwable? = null) : Result<Nothing>()
     }
 
-    sealed class RepositoryError(message: String, cause: Throwable? = null) : Exception(message, cause) {
-        class NetworkError(message: String, cause: Throwable? = null) : RepositoryError(message, cause)
-        class RateLimitError(message: String, cause: Throwable? = null) : RepositoryError(message, cause)
-        class EmptyResultError(message: String) : RepositoryError(message)
-        class UnknownError(message: String, cause: Throwable? = null) : RepositoryError(message, cause)
-    }
-
     suspend fun fetchTodaysTrends(): Result<List<LanguageTrend>> = withContext(Dispatchers.IO) {
         val today = LocalDate.now(java.time.ZoneOffset.UTC)
         val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -36,12 +29,8 @@ class GithubTrendsRepository {
             when {
                 response.isSuccessful -> {
                     val searchResponse = response.body()
-                    if (searchResponse == null || searchResponse.items.isEmpty()) {
-                        Result.Error("No trending repositories found for today", null)
-                    } else {
-                        val languageTrends = groupByLanguage(searchResponse.items)
-                        Result.Success(languageTrends)
-                    }
+                    val languageTrends = groupByLanguage(searchResponse?.items ?: emptyList())
+                    Result.Success(languageTrends)
                 }
                 response.code() == 403 -> {
                     Result.Error("GitHub API rate limit exceeded. Try again later.", null)
@@ -50,6 +39,8 @@ class GithubTrendsRepository {
                     Result.Error("Failed to fetch trends: HTTP ${response.code()}", null)
                 }
             }
+        } catch (e: java.util.concurrent.CancellationException) {
+            throw e
         } catch (e: java.net.UnknownHostException) {
             Result.Error("No internet connection", e)
         } catch (e: java.io.IOException) {
@@ -60,9 +51,9 @@ class GithubTrendsRepository {
     }
 
     private fun groupByLanguage(repositories: List<Repository>): List<LanguageTrend> {
-        val grouped = repositories.groupBy { repo ->
-            repo.language?.ifBlank { "Unknown" } ?: "Unknown"
-        }
+        val grouped = repositories
+            .filter { it.language != null && it.language.isNotBlank() }
+            .groupBy { it.language!! }
 
         return grouped.entries
             .map { (language, repos) -> LanguageTrend(language, repos.size) }

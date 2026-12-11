@@ -121,7 +121,7 @@ fun GithubTrendsChart(
 
                 // Repo count
                 Text(
-                    text = "${trend.repoCount} repos",
+                    text = "${trend.repoCount} ${if (trend.repoCount == 1) "repo" else "repos"}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier

@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -24,8 +25,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -40,13 +39,15 @@ fun GithubTrendsScreen(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scrollState = rememberScrollState()
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(16.dp)
+            .verticalScroll(scrollState),
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -70,7 +71,7 @@ fun GithubTrendsScreen(
                 }
             }
 
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(16.dp))
+            Spacer(modifier = Modifier.padding(16.dp))
 
             // Last updated timestamp
             uiState.lastUpdated?.let { updated ->
@@ -86,7 +87,7 @@ fun GithubTrendsScreen(
             }
 
             // Loading state
-            if (uiState.isLoading) {
+            if (uiState.isLoading && uiState.languageTrends.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -101,7 +102,7 @@ fun GithubTrendsScreen(
                             modifier = Modifier.size(48.dp),
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(16.dp))
+                        Spacer(modifier = Modifier.padding(16.dp))
                         Text(
                             text = "Fetching today's trends...",
                             style = MaterialTheme.typography.bodyMedium,
@@ -110,11 +111,16 @@ fun GithubTrendsScreen(
                     }
                 }
             }
-            // Error state
+            // Error state - show message but keep chart visible
             else if (uiState.errorMessage != null) {
                 ErrorState(
                     message = uiState.errorMessage!!,
                     onRetry = onRefresh,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.padding(16.dp))
+                GithubTrendsChart(
+                    languageTrends = uiState.languageTrends,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -148,10 +154,12 @@ private fun ErrorState(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "⚠️",
-                fontSize = 48.sp,
+                text = "Error",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onErrorContainer,
             )
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(12.dp))
+            Spacer(modifier = Modifier.padding(12.dp))
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyLarge,
@@ -186,7 +194,13 @@ fun GithubTrendsScreenErrorPreview() {
     MaterialTheme {
         Surface {
             GithubTrendsScreen(
-                uiState = GithubTrendsUiState(errorMessage = "GitHub API rate limit exceeded. Try again later."),
+                uiState = GithubTrendsUiState(
+                    errorMessage = "GitHub API rate limit exceeded. Try again later.",
+                    languageTrends = listOf(
+                        LanguageTrend("Kotlin", 12),
+                        LanguageTrend("TypeScript", 9),
+                    ),
+                ),
                 onRefresh = {},
                 modifier = Modifier.padding(16.dp),
             )
@@ -206,7 +220,7 @@ fun GithubTrendsScreenContentPreview() {
                         LanguageTrend("TypeScript", 9),
                         LanguageTrend("Python", 8),
                     ),
-                    lastUpdated = "14:30:45",
+                    lastUpdated = "Dec 11, 2026 14:30:45",
                 ),
                 onRefresh = {},
                 modifier = Modifier.padding(16.dp),
@@ -223,7 +237,7 @@ fun GithubTrendsScreenEmptyPreview() {
             GithubTrendsScreen(
                 uiState = GithubTrendsUiState(
                     languageTrends = emptyList(),
-                    lastUpdated = "14:30:45",
+                    lastUpdated = "Dec 11, 2026 14:30:45",
                 ),
                 onRefresh = {},
                 modifier = Modifier.padding(16.dp),
