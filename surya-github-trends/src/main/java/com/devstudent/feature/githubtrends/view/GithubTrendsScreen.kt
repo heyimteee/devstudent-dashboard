@@ -1,5 +1,7 @@
 package com.devstudent.feature.githubtrends.view
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,13 +20,24 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -40,12 +53,47 @@ fun GithubTrendsScreen(
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarShown = remember { mutableStateOf(false) }
+    val bannerShown = remember { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.showSuccessMessage) {
+        if (uiState.showSuccessMessage && !snackbarShown.value) {
+            snackbarShown.value = true
+            snackbarHostState.showSnackbar(
+                message = "Reloaded successfully",
+                actionLabel = "Dismiss",
+                duration = SnackbarDuration.Short,
+                withDismissAction = true,
+            )
+            snackbarShown.value = false
+        }
+    }
+
+    LaunchedEffect(uiState.isUsingCachedData && uiState.offlineMessage != null) {
+        if (uiState.isUsingCachedData && uiState.offlineMessage != null && !bannerShown.value) {
+            bannerShown.value = true
+            val result = snackbarHostState.showSnackbar(
+                message = uiState.offlineMessage!!,
+                actionLabel = "Retry",
+                duration = SnackbarDuration.Long,
+                withDismissAction = true,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                onRefresh()
+            }
+            bannerShown.value = false
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .padding(16.dp)
             .verticalScroll(scrollState),
     ) {
+        SnackbarHost(snackbarHostState)
+
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.Top,
@@ -84,6 +132,42 @@ fun GithubTrendsScreen(
                         .padding(bottom = 16.dp),
                     textAlign = TextAlign.End,
                 )
+            }
+
+            // Offline/Cached banner (persistent at top)
+            if (uiState.isUsingCachedData && uiState.offlineMessage != null) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "📴",
+                            fontSize = 20.sp,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(end = 12.dp),
+                        )
+                        Text(
+                            text = "Using cached data",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        Text(
+                            text = uiState.lastUpdated?.let { "from $it" } ?: "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                    }
+                }
             }
 
             // Loading state
@@ -221,6 +305,28 @@ fun GithubTrendsScreenContentPreview() {
                         LanguageTrend("Python", 8),
                     ),
                     lastUpdated = "Dec 11, 2026 14:30:45",
+                ),
+                onRefresh = {},
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Content with Cached")
+@Composable
+fun GithubTrendsScreenCachedPreview() {
+    MaterialTheme {
+        Surface {
+            GithubTrendsScreen(
+                uiState = GithubTrendsUiState(
+                    languageTrends = listOf(
+                        LanguageTrend("Kotlin", 12),
+                        LanguageTrend("TypeScript", 9),
+                    ),
+                    lastUpdated = "Dec 11, 2026 14:30:45",
+                    isUsingCachedData = true,
+                    offlineMessage = "You are offline. Showing cached data from Dec 11, 2026 14:30:45",
                 ),
                 onRefresh = {},
                 modifier = Modifier.padding(16.dp),

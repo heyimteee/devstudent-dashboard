@@ -7,4 +7,7 @@ data class GithubTrendsUiState(
     val errorMessage: String? = null,
     val languageTrends: List<LanguageTrend> = emptyList(),
     val lastUpdated: String? = null,
+    val showSuccessMessage: Boolean = false,
+    val isUsingCachedData: Boolean = false,
+    val offlineMessage: String? = null,
 )
