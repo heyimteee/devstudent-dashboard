@@ -43,6 +43,9 @@ fun ExchangeRateMain(modifier: Modifier = Modifier) {
 
     ExchangeRateScreen(
         uiState = uiState,
+        onRefresh = {
+            viewModel.refresh()
+        },
         modifier = modifier,
     )
 }
