@@ -1,22 +1,88 @@
+
 package com.devstudent.feature.exchangerate.model
 
-// ============================================================================
-//  MODEL / DATA layer (Salma)
-// ============================================================================
-//  Data source for this feature: Exchange Rate API
-//
-//  Everything about getting and shaping data lives in model/:
-//  - data classes / DTOs for the JSON or DB rows
-//  - Retrofit API interface, Room entity/DAO/database, etc.
-//  - this repository: the single entry point the ViewModel talks to. It fetches
-//    raw data, converts it to clean models, and does it off the main thread
-//    (`withContext(Dispatchers.IO) { ... }`).
-//
-//  Organise sub-packages however you like (e.g. model/remote, model/local).
-//  API keys must NOT be hardcoded/committed - see the README.
-// ============================================================================
+import com.devstudent.feature.exchangerate.BuildConfig
+import com.google.gson.annotations.SerializedName
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.GET
+import retrofit2.http.Path
+import java.io.IOException
 
-/** Single source of data for the Tech Subscriptions Converter feature. */
+// Data hasil pengambilan kurs USD ke IDR
+data class ExchangeRateData(
+    val usdToIdr: Double,
+    val lastUpdatedUtc: String
+)
+
+// Model untuk membaca respons JSON dari API
+private data class ExchangeRateResponse(
+    val result: String? = null,
+
+    @SerializedName("base_code")
+    val baseCode: String? = null,
+
+    @SerializedName("conversion_rates")
+    val conversionRates: Map<String, Double>? = null,
+
+    @SerializedName("time_last_update_utc")
+    val lastUpdateUtc: String? = null,
+
+    @SerializedName("error-type")
+    val errorType: String? = null
+)
+
+// Mendefinisikan endpoint API
+private interface ExchangeRateApi {
+
+    @GET("{apiKey}/latest/USD")
+    suspend fun getLatestRates(
+        @Path("apiKey") apiKey: String
+    ): ExchangeRateResponse
+}
+
+// Membuat koneksi Retrofit
+private object RetrofitClient {
+
+    val api: ExchangeRateApi by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://v6.exchangerate-api.com/v6/")
+            .addConverterFactory(
+                GsonConverterFactory.create()
+            )
+            .build()
+            .create(ExchangeRateApi::class.java)
+    }
+}
+
+// Repository sebagai penghubung aplikasi dengan API
 class ExchangeRateRepository {
-    // TODO(Salma): implement your data access here.
+
+    suspend fun getUsdToIdr(): ExchangeRateData =
+        withContext(Dispatchers.IO) {
+
+            val apiKey = BuildConfig.EXCHANGE_RATE_API_KEY
+
+            if (apiKey.isBlank()) {
+                throw IOException("API key belum dikonfigurasi.")
+            }
+
+            val response = RetrofitClient.api.getLatestRates(apiKey)
+
+            if (response.result != "success") {
+                throw IOException(
+                    "API error: ${response.errorType ?: "Unknown error"}"
+                )
+            }
+
+            val rate = response.conversionRates?.get("IDR")
+                ?: throw IOException("Kurs IDR tidak ditemukan.")
+
+            ExchangeRateData(
+                usdToIdr = rate,
+                lastUpdatedUtc = response.lastUpdateUtc.orEmpty()
+            )
+        }
 }
