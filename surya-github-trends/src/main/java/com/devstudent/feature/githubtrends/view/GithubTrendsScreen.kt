@@ -2,6 +2,7 @@ package com.devstudent.feature.githubtrends.view
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -56,6 +58,10 @@ fun GithubTrendsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarShown = remember { mutableStateOf(false) }
     val bannerShown = remember { mutableStateOf(false) }
+    val rotationAngle by animateFloatAsState(
+        targetValue = if (uiState.isLoading) 360f else 0f,
+        animationSpec = tween(1000, delayMillis = 0, easing = androidx.compose.animation.core.LinearEasing)
+    )
 
     LaunchedEffect(uiState.showSuccessMessage) {
         if (uiState.showSuccessMessage && !snackbarShown.value) {
@@ -110,11 +116,18 @@ fun GithubTrendsScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
-                IconButton(onClick = onRefresh, enabled = !uiState.isLoading) {
+                IconButton(
+                    onClick = onRefresh,
+                    enabled = !uiState.isLoading,
+                ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "Refresh",
+                        contentDescription = if (uiState.isLoading) "Loading..." else "Refresh",
                         tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .graphicsLayer {
+                                rotationZ = rotationAngle
+                            }
                     )
                 }
             }
