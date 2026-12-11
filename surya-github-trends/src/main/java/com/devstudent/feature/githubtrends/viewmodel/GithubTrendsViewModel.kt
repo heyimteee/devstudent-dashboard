@@ -25,7 +25,8 @@ class GithubTrendsViewModel : ViewModel() {
 
     fun load() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            val hasExistingData = _uiState.value.languageTrends.isNotEmpty()
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, showSuccessMessage = false, offlineMessage = null) }
 
             val result = repository.fetchTodaysTrends()
 
@@ -34,20 +35,30 @@ class GithubTrendsViewModel : ViewModel() {
                     val trends = result.data
                     val now = LocalDateTime.now()
                     val formatter = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm:ss")
+                    val isFirstLoad = _uiState.value.languageTrends.isEmpty()
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             languageTrends = trends,
                             lastUpdated = now.format(formatter),
-                            errorMessage = if (trends.isEmpty()) "No trending repositories today" else null
+                            errorMessage = if (trends.isEmpty()) "No trending repositories today" else null,
+                            showSuccessMessage = !isFirstLoad,
+                            isUsingCachedData = false,
+                            offlineMessage = null,
                         )
                     }
                 }
                 is GithubTrendsRepository.Result.Error -> {
+                    val hasData = _uiState.value.languageTrends.isNotEmpty()
+                    val isOffline = result.message.contains("internet connection", ignoreCase = true)
+                    val isRateLimited = result.message.contains("rate limit", ignoreCase = true)
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = result.message
+                            errorMessage = if (hasData) null else result.message,
+                            showSuccessMessage = false,
+                            isUsingCachedData = hasData,
+                            offlineMessage = if (hasData && (isOffline || isRateLimited)) "You are offline. Showing cached data from ${_uiState.value.lastUpdated}" else null,
                         )
                     }
                 }
