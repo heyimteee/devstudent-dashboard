@@ -1,5 +1,7 @@
 package com.devstudent.feature.passwordanalyzer.viewmodel
 
+import com.devstudent.feature.passwordanalyzer.model.PasswordAnalyzerResult
+
 // ============================================================================
 //  UI STATE (Candra)
 // ============================================================================
@@ -13,8 +15,10 @@ package com.devstudent.feature.passwordanalyzer.viewmodel
 
 /** State rendered by the Password Entropy Analyzer screen. */
 data class PasswordAnalyzerUiState(
-    // TODO(Candra): add your fields, e.g.
-    // val isLoading: Boolean = false,
-    // val errorMessage: String? = null,
-    val placeholder: Unit = Unit,
+    val passwordInput: String = "",
+    val isPasswordVisible: Boolean = false,
+    val isLoading: Boolean = false,
+    val isAnalyzing: Boolean = false,
+    val errorMessage: String? = null,
+    val result: PasswordAnalyzerResult = PasswordAnalyzerResult()
 )

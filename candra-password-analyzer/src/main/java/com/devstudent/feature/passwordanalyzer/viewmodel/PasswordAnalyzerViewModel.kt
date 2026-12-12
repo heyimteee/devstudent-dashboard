@@ -1,9 +1,14 @@
 package com.devstudent.feature.passwordanalyzer.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.devstudent.feature.passwordanalyzer.model.PasswordAnalyzerRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 // ============================================================================
 //  VIEWMODEL layer (Candra)
@@ -20,20 +25,55 @@ import kotlinx.coroutines.flow.asStateFlow
 // ============================================================================
 
 /** Holds state and business logic for the Password Entropy Analyzer feature. */
+
 class PasswordAnalyzerViewModel : ViewModel() {
+
+    private val repository = PasswordAnalyzerRepository()
 
     private val _uiState = MutableStateFlow(PasswordAnalyzerUiState())
 
     /** Read-only state observed by the screen. */
     val uiState: StateFlow<PasswordAnalyzerUiState> = _uiState.asStateFlow()
 
-    // TODO(Candra): create your repository and add intent functions, e.g.
-    // private val repository = PasswordAnalyzerRepository()
-    //
-    // fun load() {
-    //     viewModelScope.launch {
-    //         _uiState.update { it.copy(isLoading = true) }
-    //         ...
-    //     }
-    // }
+    private var analyzeJob: Job? = null
+
+    fun onPasswordChanged(newPassword: String) {
+        _uiState.update {
+            it.copy(
+                passwordInput = newPassword,
+                isAnalyzing = newPassword.isNotEmpty(),
+                errorMessage = null
+            )
+        }
+
+        analyzeJob?.cancel()
+        analyzeJob = viewModelScope.launch {
+            try {
+                val analysisResult = repository.analyzePassword(newPassword)
+                _uiState.update {
+                    it.copy(
+                        isAnalyzing = false,
+                        result = analysisResult,
+                        errorMessage = null
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isAnalyzing = false,
+                        errorMessage = e.message ?: "Failed to analyze password"
+                    )
+                }
+            }
+        }
+    }
+
+    fun toggleVisibility() {
+        _uiState.update { it.copy(isPasswordVisible = !it.isPasswordVisible) }
+    }
+
+    fun clear() {
+        analyzeJob?.cancel()
+        _uiState.value = PasswordAnalyzerUiState()
+    }
 }
