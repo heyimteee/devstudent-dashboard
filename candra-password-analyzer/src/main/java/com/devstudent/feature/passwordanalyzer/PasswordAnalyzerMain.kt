@@ -1,8 +1,12 @@
 package com.devstudent.feature.passwordanalyzer
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.devstudent.feature.passwordanalyzer.view.PasswordAnalyzerScreen
@@ -37,12 +41,29 @@ import com.devstudent.feature.passwordanalyzer.viewmodel.PasswordAnalyzerViewMod
  *   the padding for the top bar). Pass it to your outermost layout.
  */
 @Composable
-fun PasswordAnalyzerMain(modifier: Modifier = Modifier) {
+fun PasswordAnalyzerMain(
+    modifier: Modifier = Modifier
+) {
     val viewModel: PasswordAnalyzerViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    PasswordAnalyzerScreen(
-        uiState = uiState,
-        modifier = modifier,
-    )
+    Surface(modifier = modifier.fillMaxSize()) {
+        PasswordAnalyzerScreen(
+            uiState = uiState,
+            onPasswordChanged = viewModel::onPasswordChanged,
+            onToggleVisibility = viewModel::toggleVisibility,
+            onClear = viewModel::clear,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PasswordAnalyzerMainPreview() {
+    MaterialTheme {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            PasswordAnalyzerMain()
+        }
+    }
 }
