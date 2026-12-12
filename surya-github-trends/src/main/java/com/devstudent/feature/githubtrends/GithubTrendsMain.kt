@@ -43,6 +43,7 @@ fun GithubTrendsMain(modifier: Modifier = Modifier) {
 
     GithubTrendsScreen(
         uiState = uiState,
+        onRefresh = { viewModel.load() },
         modifier = modifier,
     )
 }

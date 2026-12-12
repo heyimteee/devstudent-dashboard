@@ -1,22 +1,62 @@
 package com.devstudent.feature.githubtrends.model
 
-// ============================================================================
-//  MODEL / DATA layer (Surya)
-// ============================================================================
-//  Data source for this feature: GitHub REST API
-//
-//  Everything about getting and shaping data lives in model/:
-//  - data classes / DTOs for the JSON or DB rows
-//  - Retrofit API interface, Room entity/DAO/database, etc.
-//  - this repository: the single entry point the ViewModel talks to. It fetches
-//    raw data, converts it to clean models, and does it off the main thread
-//    (`withContext(Dispatchers.IO) { ... }`).
-//
-//  Organise sub-packages however you like (e.g. model/remote, model/local).
-//  API keys must NOT be hardcoded/committed - see the README.
-// ============================================================================
+import com.devstudent.feature.githubtrends.model.remote.GithubApiClient
+import com.devstudent.feature.githubtrends.model.remote.LanguageTrend
+import com.devstudent.feature.githubtrends.model.remote.Repository
+import com.devstudent.feature.githubtrends.model.remote.SearchResponse
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
-/** Single source of data for the Repo Trend Analyzer feature. */
 class GithubTrendsRepository {
-    // TODO(Surya): implement your data access here.
+
+    private val api = GithubApiClient.api
+
+    sealed class Result<out T> {
+        data class Success<out T>(val data: T) : Result<T>()
+        data class Error(val message: String, val cause: Throwable? = null) : Result<Nothing>()
+    }
+
+    suspend fun fetchTodaysTrends(): Result<List<LanguageTrend>> = withContext(Dispatchers.IO) {
+        val today = LocalDate.now(java.time.ZoneOffset.UTC)
+        val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+        val query = "created:${today.format(dateFormatter)}"
+
+        try {
+            val response = api.searchRepositories(query = query).execute()
+
+            when {
+                response.isSuccessful -> {
+                    val searchResponse = response.body()
+                    val languageTrends = groupByLanguage(searchResponse?.items ?: emptyList())
+                    Result.Success(languageTrends)
+                }
+                response.code() == 403 -> {
+                    Result.Error("GitHub API rate limit exceeded. Try again later.", null)
+                }
+                else -> {
+                    Result.Error("Failed to fetch trends: HTTP ${response.code()}", null)
+                }
+            }
+        } catch (e: java.util.concurrent.CancellationException) {
+            throw e
+        } catch (e: java.net.UnknownHostException) {
+            Result.Error("No internet connection", e)
+        } catch (e: java.io.IOException) {
+            Result.Error("Network error: ${e.message}", e)
+        } catch (e: Exception) {
+            Result.Error("Unexpected error: ${e.message}", e)
+        }
+    }
+
+    private fun groupByLanguage(repositories: List<Repository>): List<LanguageTrend> {
+        val grouped = repositories
+            .filter { it.language != null && it.language.isNotBlank() }
+            .groupBy { it.language!! }
+
+        return grouped.entries
+            .map { (language, repos) -> LanguageTrend(language, repos.size) }
+            .sortedByDescending { it.repoCount }
+    }
 }
