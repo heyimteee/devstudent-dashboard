@@ -56,7 +56,6 @@ fun GithubTrendsScreen(
 ) {
     val scrollState = rememberScrollState()
     val snackbarHostState = remember { SnackbarHostState() }
-    val snackbarShown = remember { mutableStateOf(false) }
     val bannerShown = remember { mutableStateOf(false) }
     val rotationAngle by animateFloatAsState(
         targetValue = if (uiState.isLoading) 360f else 0f,
@@ -64,15 +63,13 @@ fun GithubTrendsScreen(
     )
 
     LaunchedEffect(uiState.showSuccessMessage) {
-        if (uiState.showSuccessMessage && !snackbarShown.value) {
-            snackbarShown.value = true
+        if (uiState.showSuccessMessage) {
             snackbarHostState.showSnackbar(
                 message = "Reloaded successfully",
                 actionLabel = "Dismiss",
                 duration = SnackbarDuration.Short,
                 withDismissAction = true,
             )
-            snackbarShown.value = false
         }
     }
 
