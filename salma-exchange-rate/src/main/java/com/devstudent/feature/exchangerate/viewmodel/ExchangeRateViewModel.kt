@@ -1,39 +1,97 @@
+
 package com.devstudent.feature.exchangerate.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.devstudent.feature.exchangerate.model.ExchangeRateRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.math.roundToLong
 
-// ============================================================================
-//  VIEWMODEL layer (Salma)
-// ============================================================================
-//  - Holds the UI state (`uiState`) and survives configuration changes.
-//  - Receives user intents as functions (e.g. `fun refresh()`), asks the
-//    model/ layer for data, applies the feature logic, and emits new state.
-//  - Launch work with `viewModelScope.launch { ... }`. Heavy work / I/O
-//    belongs on `Dispatchers.IO` / `Dispatchers.Default` (ideally switched
-//    inside the repository with `withContext`).
-//
-//  Need a Context (e.g. for Room)? Change the parent to
-//  `AndroidViewModel(application)` - `viewModel()` in ExchangeRateMain still works.
-// ============================================================================
-
-/** Holds state and business logic for the Tech Subscriptions Converter feature. */
+/**
+ * Holds state and business logic for the Tech Subscriptions Converter.
+ */
 class ExchangeRateViewModel : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ExchangeRateUiState())
+    // Repository untuk mengambil data kurs dari API
+    private val repository = ExchangeRateRepository()
 
-    /** Read-only state observed by the screen. */
-    val uiState: StateFlow<ExchangeRateUiState> = _uiState.asStateFlow()
+    // Menyimpan kondisi awal UI
+    private val _uiState = MutableStateFlow(
+        ExchangeRateUiState(isLoading = true)
+    )
 
-    // TODO(Salma): create your repository and add intent functions, e.g.
-    // private val repository = ExchangeRateRepository()
-    //
-    // fun load() {
-    //     viewModelScope.launch {
-    //         _uiState.update { it.copy(isLoading = true) }
-    //         ...
-    //     }
-    // }
+    // State yang dapat dibaca oleh UI
+    val uiState: StateFlow<ExchangeRateUiState> =
+        _uiState.asStateFlow()
+
+    // Dipanggil otomatis ketika ViewModel dibuat
+    init {
+        refresh()
+    }
+
+    // Mengambil kurs terbaru dari API
+    fun refresh() {
+
+        viewModelScope.launch {
+
+            // Menampilkan kondisi loading
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    errorMessage = null
+                )
+            }
+
+            try {
+
+                // Meminta data kurs kepada Repository
+                val exchangeRate = repository.getUsdToIdr()
+
+                // Menghitung harga langganan dalam Rupiah
+                _uiState.update { currentState ->
+
+                    val convertedSubscriptions: List<DeveloperSubscription> =
+                        currentState.subscriptions.map { subscription ->
+
+                            subscription.copy(
+                                monthlyPriceIdr = (
+                                        subscription.monthlyPriceUsd *
+                                                exchangeRate.usdToIdr
+                                        ).roundToLong().toDouble()
+                            )
+                        }
+
+                    // Memperbarui seluruh data UI
+                    currentState.copy(
+                        isLoading = false,
+                        errorMessage = null,
+                        usdToIdrRate = exchangeRate.usdToIdr,
+                        lastUpdatedUtc = exchangeRate.lastUpdatedUtc,
+                        subscriptions = convertedSubscriptions
+                    )
+                }
+
+            } catch (exception: CancellationException) {
+
+                // Mempertahankan mekanisme pembatalan Coroutine
+                throw exception
+
+            } catch (exception: Exception) {
+
+                // Menampilkan pesan ketika pengambilan data gagal
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = exception.message
+                            ?: "Failed to load exchange rate."
+                    )
+                }
+            }
+        }
+    }
 }
