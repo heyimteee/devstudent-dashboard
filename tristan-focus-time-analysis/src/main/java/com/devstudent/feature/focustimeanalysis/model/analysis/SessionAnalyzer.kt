@@ -40,6 +40,7 @@ class SessionAnalyzer(private val zone: ZoneId) {
             topActivity = topActivity(relevant, now),
             dailySeries = dailySeries,
             weeklySeries = weeklySeries(byDate, monthStart, today),
+            movingAverage = movingAverage(byDate, days),
         )
     }
 

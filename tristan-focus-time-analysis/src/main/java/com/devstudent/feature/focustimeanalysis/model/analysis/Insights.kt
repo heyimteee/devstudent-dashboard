@@ -33,4 +33,8 @@ data class InsightsReport(
     val topActivity: ActivityTotal?,
     val dailySeries: List<DayTotal>,
     val weeklySeries: List<WeekTotal>,
-)
+    val movingAverage: List<DayAverage> = emptyList(),
+) {
+    val latestMovingAverage: Duration?
+        get() = movingAverage.lastOrNull()?.average
+}
