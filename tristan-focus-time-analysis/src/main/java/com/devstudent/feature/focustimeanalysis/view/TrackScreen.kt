@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -270,7 +271,7 @@ private fun NewSessionForm(
                             Text(
                                 text = "Thesis chapter 3",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = FocusColors.Muted.copy(alpha = 0.55f),
+                                color = FocusColors.MutedStrong,
                             )
                         }
                         innerTextField()
@@ -307,6 +308,7 @@ private fun StartSessionButton(enabled: Boolean, onClick: () -> Unit) {
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = ripple(color = FocusColors.OnAccent),
+                role = Role.Button,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -353,7 +355,7 @@ private fun RunningSession(
             Text(
                 text = "Started at ${TimeFormatter.time(running.start, zone)}",
                 style = MaterialTheme.typography.bodySmall,
-                color = FocusColors.Muted,
+                color = FocusColors.MutedStrong,
             )
         }
         Spacer(Modifier.height(16.dp))
@@ -362,7 +364,7 @@ private fun RunningSession(
             Spacer(Modifier.width(6.dp))
             TextButton(
                 onClick = { confirmDiscard = true },
-                colors = ButtonDefaults.textButtonColors(contentColor = FocusColors.Muted),
+                colors = ButtonDefaults.textButtonColors(contentColor = FocusColors.MutedStrong),
             ) {
                 Text("Discard", style = MaterialTheme.typography.labelLarge)
             }
@@ -438,6 +440,7 @@ private fun ActionPill(text: String, onClick: () -> Unit) {
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = FocusColors.OnAccent),
+                role = Role.Button,
                 onClick = onClick,
             )
             .heightIn(min = 48.dp)
