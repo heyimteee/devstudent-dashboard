@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -307,6 +308,7 @@ private fun StartSessionButton(enabled: Boolean, onClick: () -> Unit) {
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = ripple(color = FocusColors.OnAccent),
+                role = Role.Button,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -438,6 +440,7 @@ private fun ActionPill(text: String, onClick: () -> Unit) {
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = FocusColors.OnAccent),
+                role = Role.Button,
                 onClick = onClick,
             )
             .heightIn(min = 48.dp)

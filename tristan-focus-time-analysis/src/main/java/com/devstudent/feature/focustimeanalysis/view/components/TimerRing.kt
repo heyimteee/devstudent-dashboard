@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,8 +37,14 @@ fun TimerRing(
     val seconds = (elapsed.seconds % 60).toInt()
     val angle = -90f + seconds * 6f
     val fontSize = if (elapsed.toHours() > 0) 44.sp else 54.sp
+    val description = if (active) "${elapsedInWords(elapsed)}, in session" else "Ready"
 
-    Box(modifier = modifier.size(252.dp), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = modifier
+            .size(252.dp)
+            .clearAndSetSemantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 1.5.dp.toPx()
             val radius = (size.minDimension - stroke) / 2f
@@ -90,4 +98,20 @@ fun TimerRing(
             )
         }
     }
+}
+
+private fun elapsedInWords(elapsed: Duration): String {
+    val totalSeconds = elapsed.seconds.coerceAtLeast(0)
+    val hours = totalSeconds / 3600
+    val minutes = totalSeconds % 3600 / 60
+    val remainingSeconds = totalSeconds % 60
+
+    fun unit(value: Long, name: String): String =
+        "$value $name${if (value == 1L) "" else "s"}"
+
+    val parts = mutableListOf<String>()
+    if (hours > 0) parts.add(unit(hours, "hour"))
+    parts.add(unit(minutes, "minute"))
+    parts.add(unit(remainingSeconds, "second"))
+    return parts.joinToString(" ")
 }
