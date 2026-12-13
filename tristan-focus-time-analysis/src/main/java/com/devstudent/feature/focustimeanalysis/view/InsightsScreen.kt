@@ -299,7 +299,7 @@ private fun LedgerRow(label: String, value: String, caption: String? = null) {
                 Text(
                     text = caption,
                     style = MaterialTheme.typography.bodySmall,
-                    color = FocusColors.Muted.copy(alpha = 0.85f),
+                    color = FocusColors.MutedStrong,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
