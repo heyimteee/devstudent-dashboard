@@ -20,11 +20,11 @@ Tracks focus sessions with a live timer, then analyses the stored sessions to sh
 
 ### Insights
 
-- Switch between this week and this month.
+- Switch between the last 7 days and this month. The last 7 days period is a rolling window ending today, so it always covers seven days.
 - Most productive day, as a share of the period.
-- Weekly and monthly totals, daily average, active days, session count.
+- Last 7 days and monthly totals, daily average, active days, session count.
 - Current streak, longest session, busiest weekday, most productive time of day, top activity.
-- Daily chart for the week, weekly chart for the month.
+- Daily chart for the last 7 days, weekly chart for the month.
 - Latest 7-day moving average in the ledger, with a 7-day trend line below the chart.
 - A fresh install shows an empty state that links back to Track.
 
@@ -67,6 +67,7 @@ The ViewModel owns no Android views. The timer lives in `TrackViewModel`: a sing
 
 | Metric | Definition |
 |--------|------------|
+| Last 7 days period | Rolling window of the last 7 days including today, not the calendar week from Monday |
 | Session slice | A session split at local midnight, so an overnight session counts on both days |
 | Daily average | Period total divided by the days elapsed so far in the period |
 | 7-day moving average | For each day in the period, the mean daily focus time of that day and the six days before it, counting missing days as zero and including days before the period start |
