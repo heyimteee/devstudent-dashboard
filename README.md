@@ -268,7 +268,7 @@ If your feature isn't in the table but the API you chose needs a key, ask Trista
 
 ## 9. Git workflow
 
-Every change starts as an atomic issue. Pick one, make a branch, work in your folder, commit, push, and open a Pull Request that says `Closes #<issue>`. Tristan reviews and merges it, and the merge closes the issue.
+Every change starts as an atomic issue. Pick one, make a branch, work in your folder, commit, push, and open a Pull Request that says `Closes #<issue>`. Tristan, as code owner, reviews and approves it. After that approval, you may merge your own PR, and the merge closes the issue. Any new push after approval dismisses that approval, so an updated PR needs a fresh approval before merging.
 
 **Read [CONTRIBUTING.md](CONTRIBUTING.md) before your first commit.** It has the exact commands, naming rules, PR checklist, and fixes for common Git mistakes.
 
