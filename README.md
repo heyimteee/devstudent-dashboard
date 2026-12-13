@@ -18,6 +18,7 @@ The project has no CRUD and no authentication. Each feature fetches external or 
 8. [API keys (never commit them)](#8-api-keys-never-commit-them)
 9. [Git workflow](#9-git-workflow)
 10. [Troubleshooting](#10-troubleshooting)
+11. [Continuous integration](#11-continuous-integration)
 
 ---
 
@@ -283,3 +284,13 @@ Every change starts as an atomic issue. Pick one, make a branch, work in your fo
 | `Unresolved reference: BuildConfig` | Run the app once to generate it, and check that you imported your own module's `BuildConfig`. |
 | Your feature page is blank / content sits under the top bar | Make sure your outermost layout uses the `modifier` passed to `<Feature>Main`. |
 | Something else is broken after `git pull` | `File → Sync Project with Gradle Files`, then `Build → Clean Project` and run again. |
+
+---
+
+## 11. Continuous integration
+
+Every pull request and every push to `main` runs the `CI` workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (job `build`) on GitHub Actions. It uses JDK 21 and the Android SDK platform 37, then runs `./gradlew assembleDebug lintDebug testDebugUnitTest` for the whole project (app plus all 7 feature modules). No secrets are needed: API keys default to empty strings when `local.properties` is absent.
+
+To see the results, open the **Checks** tab on the pull request (or the **Actions** tab in the repository) and select the `build` job. If the job fails, the lint and unit test reports are uploaded as the `build-reports` artifact on that run page.
+
+A red `build` check means the project does not assemble, lint, or pass its unit tests. Fix it and push again before asking for review, so `main` always builds.
