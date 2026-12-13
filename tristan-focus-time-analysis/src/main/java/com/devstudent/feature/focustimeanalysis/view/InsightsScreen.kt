@@ -45,6 +45,7 @@ import com.devstudent.feature.focustimeanalysis.model.analysis.WeekTotal
 import com.devstudent.feature.focustimeanalysis.model.format.TimeFormatter
 import com.devstudent.feature.focustimeanalysis.view.components.BarChart
 import com.devstudent.feature.focustimeanalysis.view.components.ChartBar
+import com.devstudent.feature.focustimeanalysis.view.components.TrendLine
 import com.devstudent.feature.focustimeanalysis.view.theme.FocusColors
 import com.devstudent.feature.focustimeanalysis.viewmodel.InsightsUiState
 import com.devstudent.feature.focustimeanalysis.viewmodel.InsightsViewModel
@@ -234,6 +235,10 @@ private fun FocusLedger(report: InsightsReport) {
             value = TimeFormatter.duration(report.dailyAverage),
             caption = "Across ${report.daysElapsed} days",
         )
+        LedgerRow(
+            label = "7-day average",
+            value = TimeFormatter.duration(report.latestMovingAverage ?: Duration.ZERO),
+        )
         LedgerRow(label = "Active days", value = "${report.activeDays} of ${report.daysElapsed}")
         LedgerRow(label = "Sessions", value = report.sessionCount.toString())
 
@@ -362,6 +367,26 @@ private fun ChartBlock(uiState: InsightsUiState, report: InsightsReport) {
         )
         Spacer(Modifier.height(18.dp))
         BarChart(bars = bars, modifier = Modifier.fillMaxWidth().height(150.dp))
+
+        val movingAverage = report.movingAverage
+        if (movingAverage.size >= 2 && movingAverage.any { !it.average.isZero }) {
+            Spacer(Modifier.height(28.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "7-day trend",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = FocusColors.Ink,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = TimeFormatter.duration(report.latestMovingAverage ?: Duration.ZERO),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = FocusColors.Muted,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            TrendLine(points = movingAverage, modifier = Modifier.fillMaxWidth().height(120.dp))
+        }
     }
 }
 
