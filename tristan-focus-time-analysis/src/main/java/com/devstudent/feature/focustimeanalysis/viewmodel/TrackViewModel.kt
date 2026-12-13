@@ -13,6 +13,7 @@ import com.devstudent.feature.focustimeanalysis.model.SessionRepository
 import com.devstudent.feature.focustimeanalysis.model.analysis.DayTotal
 import com.devstudent.feature.focustimeanalysis.model.analysis.SessionSlicer
 import com.devstudent.feature.focustimeanalysis.model.demo.DemoDataSeeder
+import com.devstudent.feature.focustimeanalysis.model.midnightTicks
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -49,6 +50,9 @@ class TrackViewModel(
     init {
         viewModelScope.launch {
             sessions.collect { list -> syncTicker(list.any(Session::isRunning)) }
+        }
+        viewModelScope.launch {
+            midnightTicks(clock).collect { instant -> now.value = instant.toEpochMilli() }
         }
     }
 

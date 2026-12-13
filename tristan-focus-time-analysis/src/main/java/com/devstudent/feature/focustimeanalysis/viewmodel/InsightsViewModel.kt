@@ -10,13 +10,16 @@ import com.devstudent.feature.focustimeanalysis.model.FocusTimeDependencies
 import com.devstudent.feature.focustimeanalysis.model.SessionRepository
 import com.devstudent.feature.focustimeanalysis.model.analysis.AnalysisPeriod
 import com.devstudent.feature.focustimeanalysis.model.analysis.SessionAnalyzer
+import com.devstudent.feature.focustimeanalysis.model.midnightTicks
 import java.time.Clock
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class InsightsViewModel(
@@ -26,17 +29,17 @@ class InsightsViewModel(
 
     private val analyzer = SessionAnalyzer(clock.zone)
     private val period = MutableStateFlow(AnalysisPeriod.WEEK)
+    private val now = MutableStateFlow(clock.instant())
     private val sessions = repository.sessions
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val uiState: StateFlow<InsightsUiState> = combine(sessions, period) { list, selected ->
-        val now = clock.instant()
+    val uiState: StateFlow<InsightsUiState> = combine(sessions, period, now) { list, selected, instant ->
         val report = withContext(Dispatchers.Default) {
-            analyzer.analyze(list, selected, now)
+            analyzer.analyze(list, selected, instant)
         }
         InsightsUiState(
             period = selected,
-            today = now.atZone(clock.zone).toLocalDate(),
+            today = instant.atZone(clock.zone).toLocalDate(),
             report = report,
             loaded = true,
         )
@@ -45,6 +48,12 @@ class InsightsViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = InsightsUiState(),
     )
+
+    init {
+        viewModelScope.launch {
+            midnightTicks(clock).collect { instant -> now.value = instant }
+        }
+    }
 
     fun selectPeriod(value: AnalysisPeriod) {
         period.value = value
