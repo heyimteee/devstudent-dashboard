@@ -9,19 +9,19 @@ Set up the app first by following the [README](README.md#2-set-up-in-android-stu
 ## The rules
 
 1. **Every change starts as an issue, and every issue is atomic.** One issue describes one piece of work. See [Issues first](#issues-first).
-2. **Never push to `main`.** Every change goes through a Pull Request (PR).
+2. **Never push to `main`.** Every change goes through a Pull Request (PR). GitHub blocks direct pushes to `main` for everyone except Tristan's owner bypass, and also blocks force pushes and deleting `main`.
 3. **Only change files inside your own folder, and leave its `build.gradle.kts` alone.** It's already configured. Need another library, or a change in `app/`, `gradle/`, or another shared file? Ask Tristan.
 4. **Never delete, rename, or move your `<Feature>Main.kt`** or its `<Feature>Main()` function.
 5. **Never commit API keys or passwords.** This repo is public. See [API keys](README.md#8-api-keys-never-commit-them).
 6. **`main` must always build and run.** Don't open a PR for review if the app doesn't start.
-7. **Tristan ([@heyimteee](https://github.com/heyimteee)) reviews and merges every PR.** Don't merge your own.
+7. **Tristan ([@heyimteee](https://github.com/heyimteee)), as code owner, reviews and approves every PR (one approving review is required). After that approval, you may merge your own PR.** Any new push dismisses the approval, so the PR needs a fresh approval before it can merge.
 
 ## Issues first
 
 Every piece of work starts as an issue. An issue is atomic when it can be finished, reviewed, and merged on its own.
 
 1. **Check for an existing issue.** Search the [issue list](https://github.com/heyimteee/devstudent-dashboard/issues) before creating a new one.
-2. **Create the issue** with the same `type(feature): summary` format as commits. Write the scope and a short acceptance checklist.
+2. **Create the issue** with the same `type(feature): summary` format as commits. Write the scope and a short acceptance checklist. Create it from the atomic issue template in `.github/ISSUE_TEMPLATE/atomic-work.md`, which pre-fills the scope, acceptance criteria, and out of scope sections.
 3. **Claim it.** Comment that you are taking it and assign yourself so nobody duplicates the work.
 4. **Keep it small.** If the issue needs more than a couple of days, split it. "Fetch the data" and "draw the chart" are two issues, not one.
 5. **Open the PR from that issue.** In the PR description write `Closes #12` (use your issue number). Merging then closes the issue automatically.
@@ -106,6 +106,8 @@ git push -u origin surya/fetch-repos
 4. In the description, write what you changed, how to test it, and `Closes #12` with your issue number. Add a screenshot if the UI changed.
 5. Click **Create pull request**. Tristan is asked to review automatically.
 
+The description is prefilled from `.github/pull_request_template.md`, so fill in each section instead of writing it from scratch. Tick every checklist box with `[x]` once you have checked that item.
+
 Not finished but want feedback? Choose **Create draft pull request**, then click **Ready for review** when it's done.
 
 **Check before you ask for review:**
@@ -121,7 +123,17 @@ Not finished but want feedback? Choose **Create draft pull request**, then click
 
 - If changes are requested, commit and push to the **same branch**. The PR updates itself, so don't open a new one.
 - Reply to review comments so it's clear what you fixed.
+- Once Tristan approves, merge your own PR with the default merge button. Squash is not required. Any new push after approval dismisses that approval, so wait for a fresh approval before merging the updated PR.
+- Merging closes the linked issue automatically through `Closes #N`, so there is nothing you need to close manually.
 - After the merge, go back to step 1 and start a new branch for your next piece of work.
+
+**What reviewers check:**
+
+- Only files inside your own folder changed, and no `build.gradle.kts` file was edited.
+- There are no API keys or other secrets in the code.
+- The app builds, your feature works, and the dashboard still opens.
+- If your feature uses an API, it shows a message instead of crashing when offline or when the API key is missing.
+- You can explain all of the code, including anything you copied or generated with AI.
 
 Keep issues and PRs small. One working piece, such as "fetch the data" or "show the chart", is much easier to review than a whole feature.
 
