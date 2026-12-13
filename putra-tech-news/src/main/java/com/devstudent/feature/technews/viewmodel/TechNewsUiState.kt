@@ -1,20 +1,15 @@
 package com.devstudent.feature.technews.viewmodel
 
-// ============================================================================
-//  UI STATE (Putra)
-// ============================================================================
-//  One immutable snapshot of everything the screen needs to draw.
-//  The ViewModel exposes it as a StateFlow; when a new copy is emitted,
-//  Compose recomposes the screen.
-//
-//  Add your own fields (loading flag, error message, processed results...).
-//  Keep them as `val` and use `copy(...)` in the ViewModel to update.
-// ============================================================================
+import com.devstudent.feature.technews.model.Article
 
-/** State rendered by the Tech News Keyword Filter screen. */
+val DEFAULT_KEYWORDS = listOf("AI", "Android", "Go", "Kotlin", "Google", "Apple", "Microsoft", "OpenAI")
+
 data class TechNewsUiState(
-    // TODO(Putra): add your fields, e.g.
-    // val isLoading: Boolean = false,
-    // val errorMessage: String? = null,
-    val placeholder: Unit = Unit,
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null,
+    /** Semua artikel hasil fetch (50 teratas), belum difilter. */
+    val allArticles: List<Article> = emptyList(),
+    val filteredArticles: List<Article> = emptyList(),
+    val keywords: List<String> = DEFAULT_KEYWORDS,
+    val selectedKeywords: Set<String> = DEFAULT_KEYWORDS.toSet(),
 )

@@ -8,33 +8,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.devstudent.feature.technews.view.TechNewsScreen
 import com.devstudent.feature.technews.viewmodel.TechNewsViewModel
 
-// ============================================================================
-//  Tech News Keyword Filter - FEATURE ENTRY POINT (Putra)
-// ============================================================================
-//  !!! DO NOT DELETE, RENAME, OR MOVE THIS FILE / FUNCTION !!!
-//
-//  `TechNewsMain` is the ONLY thing the dashboard (:app) knows about your
-//  feature. When the user taps the "Tech News Keyword Filter" button on the dashboard,
-//  the app navigates to a page and calls `TechNewsMain(...)` to draw it.
-//  It is already linked in app/.../FeatureRegistry.kt - you don't touch that.
-//
-//  Think of this as YOUR feature's "main": the root UI of your mini-app.
-//  - Keep the function name and its parameter list exactly as they are.
-//  - The dashboard already provides the top bar (title + back button), so
-//    just fill the remaining space with your UI.
-//  - Put the real UI in view/, state & logic in viewmodel/, data in model/.
-//    This function should stay a thin bridge: get the ViewModel, observe the
-//    state, hand it to the screen.
-//
-//  Only edit files inside `putra-tech-news/`. Everything outside this folder
-//  is shared and is maintained by the integrator.
-// ============================================================================
+// Feature entry point (dipanggil oleh dashboard). JANGAN dihapus / di-rename.
+// Tugasnya hanya jembatan: ambil ViewModel, amati state, teruskan ke Screen.
 
 /**
  * Root composable of the Tech News Keyword Filter feature, called by the dashboard.
  *
- * @param modifier Layout modifier supplied by the dashboard (already includes
- *   the padding for the top bar). Pass it to your outermost layout.
+ * @param modifier Layout modifier supplied by the dashboard.
  */
 @Composable
 fun TechNewsMain(modifier: Modifier = Modifier) {
@@ -43,6 +23,8 @@ fun TechNewsMain(modifier: Modifier = Modifier) {
 
     TechNewsScreen(
         uiState = uiState,
+        onRefresh = viewModel::load,
+        onToggleKeyword = viewModel::toggleKeyword,
         modifier = modifier,
     )
 }
