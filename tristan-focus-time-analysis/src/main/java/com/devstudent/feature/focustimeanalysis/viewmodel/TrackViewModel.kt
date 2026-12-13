@@ -13,16 +13,20 @@ import com.devstudent.feature.focustimeanalysis.model.SessionRepository
 import com.devstudent.feature.focustimeanalysis.model.analysis.DayTotal
 import com.devstudent.feature.focustimeanalysis.model.analysis.SessionSlicer
 import com.devstudent.feature.focustimeanalysis.model.demo.DemoDataSeeder
+import com.devstudent.feature.focustimeanalysis.model.midnightTicks
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -31,6 +35,7 @@ class TrackViewModel(
     private val repository: SessionRepository,
     private val clock: Clock,
     private val demoSeeder: DemoDataSeeder?,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val zone: ZoneId = clock.zone
@@ -40,6 +45,7 @@ class TrackViewModel(
     private var ticker: Job? = null
 
     val uiState: StateFlow<TrackUiState> = combine(sessions, now, ::buildState)
+        .flowOn(computeDispatcher)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -49,6 +55,9 @@ class TrackViewModel(
     init {
         viewModelScope.launch {
             sessions.collect { list -> syncTicker(list.any(Session::isRunning)) }
+        }
+        viewModelScope.launch {
+            midnightTicks(clock).collect { instant -> now.value = instant.toEpochMilli() }
         }
     }
 

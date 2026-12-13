@@ -60,7 +60,7 @@ Room DAO ──Flow──▶ SessionRepository ──Flow──▶ ViewModel ─
                                           user intents (start, finish, discard)
 ```
 
-The ViewModel owns no Android views. The timer lives in `TrackViewModel`: a single coroutine ticks once a second while a session is running, and elapsed time is always read back from the stored start instant instead of a counter.
+The ViewModel owns no Android views. The timer lives in `TrackViewModel`: a single coroutine ticks once a second while a session is running, and elapsed time is always read back from the stored start instant instead of a counter. Both ViewModels also receive a tick at the next local midnight, computed from the injected `Clock` in its zone, so an idle app moves to the new day without user action. There is at most one wake up per day and no polling. Track state is built on `Dispatchers.Default` through `flowOn`, and Insights analysis runs on the same injected `computeDispatcher`, while UI state is still collected on main in `viewModelScope`.
 
 ## How the metrics are defined
 
