@@ -40,6 +40,7 @@ class SessionAnalyzer(private val zone: ZoneId) {
             topActivity = topActivity(relevant, now),
             dailySeries = dailySeries,
             weeklySeries = weeklySeries(byDate, monthStart, today),
+            movingAverage = movingAverage(byDate, days),
         )
     }
 
@@ -79,13 +80,14 @@ class SessionAnalyzer(private val zone: ZoneId) {
 
     private fun busiestWeekday(dailySeries: List<DayTotal>): WeekdayTotal? =
         dailySeries
-            .filter { it.duration > Duration.ZERO }
             .groupBy { it.date.dayOfWeek }
             .map { (dayOfWeek, days) ->
                 val total = days.fold(Duration.ZERO) { acc, day -> acc + day.duration }
                 WeekdayTotal(dayOfWeek, total.dividedBy(days.size.toLong()))
             }
-            .maxByOrNull { it.average }
+            .filter { it.average > Duration.ZERO }
+            .sortedWith(compareByDescending<WeekdayTotal> { it.average }.thenBy { it.dayOfWeek.value })
+            .firstOrNull()
 
     private fun topTimeOfDay(sessions: List<Session>, now: Instant): TimeOfDayTotal? =
         sessions

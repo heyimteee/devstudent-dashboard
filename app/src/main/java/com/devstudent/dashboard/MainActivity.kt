@@ -1,7 +1,9 @@
 package com.devstudent.dashboard
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.CubicBezierEasing
@@ -41,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -88,11 +91,12 @@ private val GeistFamily = FontFamily(
     Font(R.font.geist_bold, FontWeight.Bold),
 )
 
-/** Single activity hosting the dashboard and every feature page. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+        )
         setContent {
             MaterialTheme {
                 DevStudentApp()
@@ -303,20 +307,50 @@ private fun FeatureRow(feature: Feature, index: Int, onClick: () -> Unit) {
     }
 }
 
-/** Wraps a feature with a top bar (title + back) and renders its `<Feature>Main`. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeaturePage(feature: Feature, onBack: () -> Unit) {
     Scaffold(
+        containerColor = DashboardColors.Paper,
         topBar = {
-            TopAppBar(
-                title = { Text(feature.title) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-            )
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = feature.title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = GeistFamily,
+                                fontSize = 16.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = DashboardColors.Ink,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = DashboardColors.Ink,
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = DashboardColors.Paper,
+                        scrolledContainerColor = DashboardColors.Paper,
+                        navigationIconContentColor = DashboardColors.Ink,
+                        titleContentColor = DashboardColors.Ink,
+                        actionIconContentColor = DashboardColors.Ink,
+                    ),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(DashboardColors.Hairline),
+                )
+            }
         },
     ) { padding ->
         feature.content(Modifier.padding(padding))

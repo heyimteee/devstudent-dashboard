@@ -17,6 +17,7 @@ object FocusColors {
     val Raised = Color(0xFFFBF7F0)
     val Ink = Color(0xFF1A1712)
     val Muted = Color(0xFF6E6659)
+    val MutedStrong = Color(0xFF655E52)
     val Hairline = Color(0xFFE1D8C9)
     val Accent = Color(0xFFBF4527)
     val AccentText = Color(0xFF9C361D)
