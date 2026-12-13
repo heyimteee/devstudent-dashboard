@@ -13,6 +13,7 @@ import com.devstudent.feature.focustimeanalysis.model.analysis.SessionAnalyzer
 import com.devstudent.feature.focustimeanalysis.model.midnightTicks
 import java.time.Clock
 import java.time.Instant
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +26,7 @@ import kotlinx.coroutines.withContext
 class InsightsViewModel(
     repository: SessionRepository,
     private val clock: Clock,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val analyzer = SessionAnalyzer(clock.zone)
@@ -34,7 +36,7 @@ class InsightsViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val uiState: StateFlow<InsightsUiState> = combine(sessions, period, now) { list, selected, instant ->
-        val report = withContext(Dispatchers.Default) {
+        val report = withContext(computeDispatcher) {
             analyzer.analyze(list, selected, instant)
         }
         InsightsUiState(
