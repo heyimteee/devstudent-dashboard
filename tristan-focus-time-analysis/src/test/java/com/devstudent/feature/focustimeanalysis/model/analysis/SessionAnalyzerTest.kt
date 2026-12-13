@@ -172,7 +172,57 @@ class SessionAnalyzerTest {
         val weekday = analyzer.analyze(sessions, AnalysisPeriod.MONTH, now).busiestWeekday
 
         assertEquals(DayOfWeek.SATURDAY, weekday?.dayOfWeek)
+        assertEquals(Duration.ofHours(1), weekday?.average)
+    }
+
+    @Test
+    fun busiestWeekdayPrefersSteadyFridaysOverOneBusySaturday() {
+        val laterNow = Instant.parse("2026-03-28T15:00:00Z")
+        val sessions = listOf(
+            session(1, "Saturday", "2026-03-07T02:00:00Z", "2026-03-07T07:00:00Z"),
+            session(2, "Friday", "2026-03-06T02:00:00Z", "2026-03-06T04:00:00Z"),
+            session(3, "Friday", "2026-03-13T02:00:00Z", "2026-03-13T04:00:00Z"),
+            session(4, "Friday", "2026-03-20T02:00:00Z", "2026-03-20T04:00:00Z"),
+            session(5, "Friday", "2026-03-27T02:00:00Z", "2026-03-27T04:00:00Z"),
+        )
+
+        val weekday = analyzer.analyze(sessions, AnalysisPeriod.MONTH, laterNow).busiestWeekday
+
+        assertEquals(DayOfWeek.FRIDAY, weekday?.dayOfWeek)
         assertEquals(Duration.ofHours(2), weekday?.average)
+    }
+
+    @Test
+    fun busiestWeekdayBreaksTieTowardsMonday() {
+        val sessions = listOf(
+            session(1, "Sunday", "2026-03-01T02:00:00Z", "2026-03-01T03:00:00Z"),
+            session(2, "Monday", "2026-03-02T02:00:00Z", "2026-03-02T03:00:00Z"),
+        )
+
+        val weekday = analyzer.analyze(sessions, AnalysisPeriod.MONTH, now).busiestWeekday
+
+        assertEquals(DayOfWeek.MONDAY, weekday?.dayOfWeek)
+        assertEquals(Duration.ofMinutes(20), weekday?.average)
+    }
+
+    @Test
+    fun busiestWeekdayReturnsNullWhenThereIsNoActivity() {
+        val weekday = analyzer.analyze(emptyList(), AnalysisPeriod.MONTH, now).busiestWeekday
+
+        assertNull(weekday)
+    }
+
+    @Test
+    fun busiestWeekdayHandlesWeekdayOccurringOnceInShortRange() {
+        val earlyNow = Instant.parse("2026-03-02T15:00:00Z")
+        val sessions = listOf(
+            session(1, "Sunday", "2026-03-01T02:00:00Z", "2026-03-01T05:00:00Z"),
+        )
+
+        val weekday = analyzer.analyze(sessions, AnalysisPeriod.MONTH, earlyNow).busiestWeekday
+
+        assertEquals(DayOfWeek.SUNDAY, weekday?.dayOfWeek)
+        assertEquals(Duration.ofHours(3), weekday?.average)
     }
 
     @Test

@@ -70,7 +70,7 @@ The ViewModel owns no Android views. The timer lives in `TrackViewModel`: a sing
 | Daily average | Period total divided by the days elapsed so far in the period |
 | Active days | Days in the period with at least one second tracked |
 | Most productive day | Day with the largest total in the period |
-| Busiest weekday | Weekday with the largest average per occurrence, so one busy Tuesday does not beat three steady Fridays |
+| Busiest weekday | Weekday with the highest average per occurrence in the period: total time for that weekday divided by every occurrence of that weekday in the period, with empty days counting as zero, ties going to the earlier weekday (Monday first), and null when there is no tracked time in the period |
 | Most productive time | Session start hour bucketed into Morning, Afternoon, Evening, Night |
 | Current streak | Consecutive days with tracked time, ending today or yesterday |
 | Top activity | Sessions grouped by title, case and spacing insensitive |
