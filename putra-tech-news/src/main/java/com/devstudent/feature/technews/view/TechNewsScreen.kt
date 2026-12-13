@@ -1,5 +1,6 @@
 package com.devstudent.feature.technews.view
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,8 +39,11 @@ fun TechNewsScreen(
     onToggleKeyword: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val hasArticles = uiState.allArticles.isNotEmpty()
+    val errorMessage = uiState.errorMessage
+
     Column(modifier = modifier.fillMaxSize()) {
-        // Baris judul + tombol muat ulang
+        // Counter + refresh button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -47,11 +52,15 @@ fun TechNewsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "${uiState.filteredArticles.size} dari ${uiState.allArticles.size} artikel",
+                text = if (hasArticles) {
+                    "${uiState.filteredArticles.size} of ${uiState.allArticles.size} articles"
+                } else {
+                    ""
+                },
                 style = MaterialTheme.typography.titleMedium,
             )
             TextButton(onClick = onRefresh, enabled = !uiState.isLoading) {
-                Text("Muat ulang")
+                Text("Refresh")
             }
         }
 
@@ -61,13 +70,28 @@ fun TechNewsScreen(
             onToggle = onToggleKeyword,
         )
 
-        // Isi: loading / error / kosong / daftar artikel
+        // A thin progress bar while refreshing and the list is already visible
+        if (uiState.isLoading && hasArticles) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            )
+        }
+
+        // Failed refresh but articles exist: show a banner above the list
+        if (errorMessage != null && hasArticles) {
+            ErrorBanner(message = errorMessage)
+        }
+
+        // Content: loading / full-screen error / empty / list
         Box(modifier = Modifier.fillMaxSize()) {
             when {
-                uiState.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                uiState.isLoading && !hasArticles ->
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
 
-                uiState.errorMessage != null -> Text(
-                    text = uiState.errorMessage,
+                errorMessage != null && !hasArticles -> Text(
+                    text = errorMessage,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -75,7 +99,7 @@ fun TechNewsScreen(
                 )
 
                 uiState.filteredArticles.isEmpty() -> Text(
-                    text = "Tidak ada artikel yang cocok dengan keyword terpilih.",
+                    text = "No articles match the selected keywords.",
                     modifier = Modifier
                         .align(Alignment.Center)
                         .padding(24.dp),
@@ -92,6 +116,19 @@ fun TechNewsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ErrorBanner(message: String) {
+    Text(
+        text = message,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.errorContainer)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -152,19 +189,20 @@ private fun ArticleCard(article: Article) {
 @Preview(showBackground = true)
 @Composable
 private fun TechNewsScreenPreview() {
+    val sample = Article(
+        title = "Sample: Android gets a new AI feature",
+        description = "A short sample description.",
+        source = "Sample News",
+        url = "https://example.com",
+        imageUrl = null,
+        publishedAt = "2026-12-13T08:00:00Z",
+    )
     MaterialTheme {
         TechNewsScreen(
             uiState = TechNewsUiState(
-                filteredArticles = listOf(
-                    Article(
-                        title = "Contoh: Android gets a new AI feature",
-                        description = "Deskripsi singkat artikel contoh.",
-                        source = "Contoh News",
-                        url = "https://example.com",
-                        imageUrl = null,
-                        publishedAt = "2026-12-13T08:00:00Z",
-                    )
-                ),
+                allArticles = listOf(sample),
+                filteredArticles = listOf(sample),
+                errorMessage = "No internet connection. Check your network and try again.",
             ),
             onRefresh = {},
             onToggleKeyword = {},
