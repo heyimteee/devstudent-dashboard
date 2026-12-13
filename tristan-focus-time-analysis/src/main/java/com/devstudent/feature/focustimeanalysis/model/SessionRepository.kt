@@ -9,14 +9,27 @@ import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class SessionRepository(private val database: FocusDatabase) {
+interface SessionRepository {
+
+    val sessions: Flow<List<Session>>
+
+    suspend fun start(title: String, at: Instant): Long
+
+    suspend fun finish(id: Long, at: Instant)
+
+    suspend fun discard(id: Long)
+
+    suspend fun replaceAll(sessions: List<Session>)
+}
+
+class RoomSessionRepository(private val database: FocusDatabase) : SessionRepository {
 
     private val sessionDao = database.sessionDao()
 
-    val sessions: Flow<List<Session>> = sessionDao.observeAll()
+    override val sessions: Flow<List<Session>> = sessionDao.observeAll()
         .map { entities -> entities.map(SessionEntity::toSession) }
 
-    suspend fun start(title: String, at: Instant): Long {
+    override suspend fun start(title: String, at: Instant): Long {
         sessionDao.finishRunning(at.toEpochMilli())
         return sessionDao.insert(
             SessionEntity(
@@ -27,15 +40,15 @@ class SessionRepository(private val database: FocusDatabase) {
         )
     }
 
-    suspend fun finish(id: Long, at: Instant) {
+    override suspend fun finish(id: Long, at: Instant) {
         sessionDao.finish(id, at.toEpochMilli())
     }
 
-    suspend fun discard(id: Long) {
+    override suspend fun discard(id: Long) {
         sessionDao.delete(id)
     }
 
-    suspend fun replaceAll(sessions: List<Session>) {
+    override suspend fun replaceAll(sessions: List<Session>) {
         database.withTransaction {
             sessionDao.deleteAll()
             sessionDao.insertAll(sessions.map(Session::toNewEntity))

@@ -10,7 +10,7 @@ object FocusTimeDependencies {
 
     fun sessions(context: Context): SessionRepository =
         repository ?: synchronized(this) {
-            repository ?: SessionRepository(
+            repository ?: RoomSessionRepository(
                 FocusDatabase.open(context.applicationContext),
             ).also { repository = it }
         }
