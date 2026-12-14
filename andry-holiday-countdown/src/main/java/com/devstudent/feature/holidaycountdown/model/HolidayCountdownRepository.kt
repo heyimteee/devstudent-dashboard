@@ -1,22 +1,70 @@
 package com.devstudent.feature.holidaycountdown.model
 
-// ============================================================================
-//  MODEL / DATA layer (Andry)
-// ============================================================================
-//  Data source for this feature: Public Holidays API
-//
-//  Everything about getting and shaping data lives in model/:
-//  - data classes / DTOs for the JSON or DB rows
-//  - Retrofit API interface, Room entity/DAO/database, etc.
-//  - this repository: the single entry point the ViewModel talks to. It fetches
-//    raw data, converts it to clean models, and does it off the main thread
-//    (`withContext(Dispatchers.IO) { ... }`).
-//
-//  Organise sub-packages however you like (e.g. model/remote, model/local).
-//  API keys must NOT be hardcoded/committed - see the README.
-// ============================================================================
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
-/** Single source of data for the Holiday Countdown Engine feature. */
-class HolidayCountdownRepository {
-    // TODO(Andry): implement your data access here.
+class HolidayCountdownRepository(
+    private val apiService: HolidayApiService = HolidayRetrofitClient.createApiService()
+) {
+    suspend fun getHolidays(
+        year: Int,
+        countryCode: String,
+        today: LocalDate = LocalDate.now()
+    ): Result<List<HolidayItem>> = withContext(Dispatchers.IO) {
+        try {
+            val response = apiService.getPublicHolidays(year = year, countryCode = countryCode)
+            val mapped = response
+                .mapNotNull { dto ->
+                    val parsedDate = try {
+                        LocalDate.parse(dto.date)
+                    } catch (_: DateTimeParseException) {
+                        return@mapNotNull null
+                    }
+                    HolidayItem.fromDto(dto = dto, parsedDate = parsedDate, today = today)
+                }
+                .distinctBy { it.id }
+                .sortedBy { it.date }
+
+            Result.success(mapped)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun getHolidayBoardData(
+        year: Int,
+        countryCode: String,
+        today: LocalDate = LocalDate.now()
+    ): Result<HolidayBoardData> {
+        val currentYearResult = getHolidays(year = year, countryCode = countryCode, today = today)
+        val currentHolidays = currentYearResult.getOrElse { return Result.failure(it) }
+
+        val closestInYear = currentHolidays
+            .filter { !it.isPast }
+            .minByOrNull { it.daysRemaining }
+
+        val resolvedClosest = closestInYear ?: run {
+            val nextYearHolidays = getHolidays(
+                year = year + 1,
+                countryCode = countryCode,
+                today = today
+            ).getOrNull().orEmpty()
+
+            nextYearHolidays
+                .filter { !it.isPast }
+                .minByOrNull { it.daysRemaining }
+        }
+
+        return Result.success(
+            HolidayBoardData(
+                holidays = currentHolidays,
+                closestHoliday = resolvedClosest
+            )
+        )
+    }
 }
