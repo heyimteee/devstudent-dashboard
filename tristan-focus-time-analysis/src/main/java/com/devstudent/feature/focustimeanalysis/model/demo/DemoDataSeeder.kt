@@ -50,7 +50,16 @@ class DemoDataSeeder(private val seed: Int = 2_026_1208) {
             date = date.plusDays(1)
         }
 
-        return sessions
+        return withPickups(sessions, now)
+    }
+
+    private fun withPickups(sessions: List<Session>, now: Instant): List<Session> {
+        val random = Random(seed + 1)
+        return sessions.map { session ->
+            val hours = session.durationAt(now).toMinutes() / 60.0
+            val perHour = random.nextDouble(0.0, 2.5)
+            session.copy(pickups = (hours * perHour).toInt())
+        }
     }
 
     private fun randomStartHour(random: Random): Int = when (random.nextInt(10)) {

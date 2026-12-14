@@ -37,7 +37,7 @@ fun TimerRing(
     val seconds = (elapsed.seconds % 60).toInt()
     val angle = -90f + seconds * 6f
     val fontSize = if (elapsed.toHours() > 0) 44.sp else 54.sp
-    val description = if (active) "${elapsedInWords(elapsed)}, in session" else "Ready"
+    val description = if (active) "${elapsedInWords(elapsed)}, $caption" else "Ready"
 
     Box(
         modifier = modifier

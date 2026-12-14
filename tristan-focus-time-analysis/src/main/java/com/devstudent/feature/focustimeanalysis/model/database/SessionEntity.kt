@@ -1,5 +1,6 @@
 package com.devstudent.feature.focustimeanalysis.model.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.devstudent.feature.focustimeanalysis.model.Session
@@ -11,6 +12,7 @@ data class SessionEntity(
     val title: String,
     val startEpochMillis: Long,
     val endEpochMillis: Long?,
+    @ColumnInfo(defaultValue = "0") val pickups: Int = 0,
 )
 
 fun SessionEntity.toSession(): Session = Session(
@@ -18,6 +20,7 @@ fun SessionEntity.toSession(): Session = Session(
     title = title,
     start = Instant.ofEpochMilli(startEpochMillis),
     end = endEpochMillis?.let(Instant::ofEpochMilli),
+    pickups = pickups,
 )
 
 fun Session.toNewEntity(): SessionEntity = SessionEntity(
@@ -25,4 +28,5 @@ fun Session.toNewEntity(): SessionEntity = SessionEntity(
     title = title,
     startEpochMillis = start.toEpochMilli(),
     endEpochMillis = end?.toEpochMilli(),
+    pickups = pickups,
 )

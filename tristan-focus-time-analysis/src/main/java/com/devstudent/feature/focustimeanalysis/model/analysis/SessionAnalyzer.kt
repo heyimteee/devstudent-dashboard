@@ -41,7 +41,15 @@ class SessionAnalyzer(private val zone: ZoneId) {
             dailySeries = dailySeries,
             weeklySeries = weeklySeries(byDate, monthStart, today),
             movingAverage = movingAverage(byDate, days),
+            pickups = relevant.sumOf(Session::pickups),
+            pickupsPerHour = pickupsPerHour(relevant, now),
         )
+    }
+
+    private fun pickupsPerHour(sessions: List<Session>, now: Instant): Double {
+        val time = sessions.fold(Duration.ZERO) { acc, session -> acc + session.durationAt(now) }
+        if (time.isZero) return 0.0
+        return sessions.sumOf(Session::pickups) / (time.toMillis() / MILLIS_PER_HOUR)
     }
 
     private fun daysBetween(start: LocalDate, endInclusive: LocalDate): List<LocalDate> {
@@ -122,5 +130,10 @@ class SessionAnalyzer(private val zone: ZoneId) {
             cursor = weekEnd.plusDays(1)
         }
         return weeks
+    }
+
+    private companion object {
+
+        const val MILLIS_PER_HOUR = 3_600_000.0
     }
 }

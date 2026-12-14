@@ -31,6 +31,12 @@ class FakeSessionRepository : SessionRepository {
         stored.value = stored.value.filterNot { session -> session.id == id }
     }
 
+    override suspend fun recordPickup(id: Long) {
+        stored.value = stored.value.map { session ->
+            if (session.id == id) session.copy(pickups = session.pickups + 1) else session
+        }
+    }
+
     override suspend fun replaceAll(sessions: List<Session>) {
         stored.value = sessions.map { session ->
             val assigned = session.copy(id = nextId)
