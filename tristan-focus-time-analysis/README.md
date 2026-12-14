@@ -37,6 +37,7 @@ model/
   FocusTimeDependencies.kt    process wide repository provider
   database/                   Room entity, DAO, database
   analysis/                   slicing, metrics, period and time of day types
+  sensor/                     accelerometer Flow and the face-down detector
   format/                     clock, duration and date formatting
 
 viewmodel/
