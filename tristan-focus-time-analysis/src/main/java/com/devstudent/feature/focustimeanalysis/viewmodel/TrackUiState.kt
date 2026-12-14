@@ -2,6 +2,7 @@ package com.devstudent.feature.focustimeanalysis.viewmodel
 
 import com.devstudent.feature.focustimeanalysis.model.Session
 import com.devstudent.feature.focustimeanalysis.model.analysis.DayTotal
+import com.devstudent.feature.focustimeanalysis.model.sensor.PhonePosture
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
@@ -13,6 +14,7 @@ data class DayHistory(val date: LocalDate, val total: Duration, val entries: Lis
 data class TrackUiState(
     val running: Session? = null,
     val elapsed: Duration = Duration.ZERO,
+    val posture: PhonePosture? = null,
     val todayTotal: Duration = Duration.ZERO,
     val todayCount: Int = 0,
     val lastSevenDays: List<DayTotal> = emptyList(),
