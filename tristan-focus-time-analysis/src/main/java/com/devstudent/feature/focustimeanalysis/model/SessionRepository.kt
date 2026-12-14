@@ -19,6 +19,8 @@ interface SessionRepository {
 
     suspend fun discard(id: Long)
 
+    suspend fun recordPickup(id: Long)
+
     suspend fun replaceAll(sessions: List<Session>)
 }
 
@@ -46,6 +48,10 @@ class RoomSessionRepository(private val database: FocusDatabase) : SessionReposi
 
     override suspend fun discard(id: Long) {
         sessionDao.delete(id)
+    }
+
+    override suspend fun recordPickup(id: Long) {
+        sessionDao.addPickup(id)
     }
 
     override suspend fun replaceAll(sessions: List<Session>) {
