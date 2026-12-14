@@ -48,7 +48,11 @@ fun WeatherConditionsScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Button(onClick = onCheck, modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = onCheck,
+            enabled = !uiState.isLoading,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Text("Cek Kondisi Perjalanan")
         }
 
@@ -84,9 +88,15 @@ fun WeatherConditionsScreen(
             }
         }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(uiState.slots) { s ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(uiState.slots, key = { it.time }) { s ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Text("${s.time}  ${s.tempC}°C  ${s.description}")
                     Text("Hujan ${s.rainChancePercent}% • ${s.windKmh} km/j")
                 }

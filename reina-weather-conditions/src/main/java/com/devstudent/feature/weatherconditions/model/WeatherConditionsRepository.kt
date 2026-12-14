@@ -3,8 +3,6 @@ package com.devstudent.feature.weatherconditions.model
 import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
@@ -50,13 +48,6 @@ class WeatherConditionsRepository {
 
     private val api: WeatherApi = Retrofit.Builder()
         .baseUrl("https://api.openweathermap.org/")
-        .client(
-            OkHttpClient.Builder()
-                .addInterceptor(
-                    HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC }
-                )
-                .build()
-        )
         .addConverterFactory(GsonConverterFactory.create())
         .build()
         .create(WeatherApi::class.java)
