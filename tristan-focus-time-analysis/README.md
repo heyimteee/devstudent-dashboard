@@ -23,7 +23,7 @@ Tracks focus sessions with a live timer, then analyses the stored sessions to sh
 - Switch between the last 7 days and this month. The last 7 days period is a rolling window ending today, so it always covers seven days.
 - Most productive day, as a share of the period.
 - Last 7 days and monthly totals, daily average, active days, session count.
-- Current streak, longest session, busiest weekday, most productive time of day, top activity.
+- Current streak, longest session, busiest weekday, most productive time of day, top activity, pickups per hour.
 - Daily chart for the last 7 days, weekly chart for the month.
 - Latest 7-day moving average in the ledger, with a 7-day trend line below the chart.
 - A fresh install shows an empty state that links back to Track.
@@ -78,6 +78,7 @@ The ViewModel owns no Android views. The timer lives in `TrackViewModel`: a sing
 | Most productive time | Session start hour bucketed into Morning, Afternoon, Evening, Night |
 | Current streak | Consecutive days with tracked time, ending today or yesterday |
 | Top activity | Sessions grouped by title, case and spacing insensitive |
+| Pickups per hour | Pickups of the sessions that overlap the period divided by the full hours of those sessions, and 0 when there is no tracked time. A pickup is one lift of a face-down phone that was put back down |
 
 Sessions still running count up to the current instant.
 

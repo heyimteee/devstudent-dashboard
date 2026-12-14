@@ -277,6 +277,15 @@ private fun FocusLedger(report: InsightsReport) {
                 caption = TimeFormatter.duration(activity.duration),
             )
         }
+        LedgerRow(
+            label = "Pickups per hour",
+            value = String.format(locale, "%.1f", report.pickupsPerHour),
+            caption = when (report.pickups) {
+                0 -> "No pickups"
+                1 -> "1 pickup in total"
+                else -> "${report.pickups} pickups in total"
+            },
+        )
     }
 }
 
