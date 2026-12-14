@@ -16,13 +16,79 @@ class SessionAnalyzerTest {
     private val analyzer = SessionAnalyzer(zone)
     private val now: Instant = Instant.parse("2026-03-20T15:00:00Z")
 
-    private fun session(id: Long, title: String = "PAM", start: String, end: String? = null): Session =
+    private fun session(
+        id: Long,
+        title: String = "PAM",
+        start: String,
+        end: String? = null,
+        pickups: Int = 0,
+    ): Session =
         Session(
             id = id,
             title = title,
             start = Instant.parse(start),
             end = end?.let { Instant.parse(it) },
+            pickups = pickups,
         )
+
+    @Test
+    fun pickupsPerHourDividesPickupsBySessionHours() {
+        val sessions = listOf(
+            session(1, start = "2026-03-16T02:00:00Z", end = "2026-03-16T03:00:00Z", pickups = 3),
+            session(2, start = "2026-03-17T02:00:00Z", end = "2026-03-17T05:00:00Z", pickups = 1),
+            session(3, start = "2026-03-05T02:00:00Z", end = "2026-03-05T04:00:00Z", pickups = 9),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        assertEquals(4, report.pickups)
+        assertEquals(1.0, report.pickupsPerHour, 1e-9)
+    }
+
+    @Test
+    fun monthPeriodIncludesEarlierPickups() {
+        val sessions = listOf(
+            session(1, start = "2026-03-16T02:00:00Z", end = "2026-03-16T03:00:00Z", pickups = 3),
+            session(2, start = "2026-03-05T02:00:00Z", end = "2026-03-05T04:00:00Z", pickups = 3),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.MONTH, now)
+
+        assertEquals(6, report.pickups)
+        assertEquals(2.0, report.pickupsPerHour, 1e-9)
+    }
+
+    @Test
+    fun periodWithoutPickupsHasAZeroRate() {
+        val sessions = listOf(
+            session(1, start = "2026-03-16T02:00:00Z", end = "2026-03-16T04:00:00Z"),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        assertEquals(0, report.pickups)
+        assertEquals(0.0, report.pickupsPerHour, 0.0)
+    }
+
+    @Test
+    fun emptyPeriodHasAZeroRate() {
+        val report = analyzer.analyze(emptyList(), AnalysisPeriod.WEEK, now)
+
+        assertEquals(0, report.pickups)
+        assertEquals(0.0, report.pickupsPerHour, 0.0)
+    }
+
+    @Test
+    fun runningSessionCountsItsTimeUpToNow() {
+        val sessions = listOf(
+            session(1, start = "2026-03-20T13:00:00Z", pickups = 1),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        assertEquals(1, report.pickups)
+        assertEquals(0.5, report.pickupsPerHour, 1e-9)
+    }
 
     @Test
     fun emptyHistoryReturnsZeroedReport() {
