@@ -8,6 +8,7 @@ data class Session(
     val title: String,
     val start: Instant,
     val end: Instant?,
+    val pickups: Int = 0,
 ) {
     val isRunning: Boolean
         get() = end == null
