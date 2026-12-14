@@ -44,5 +44,7 @@ fun WeatherConditionsMain(modifier: Modifier = Modifier) {
     WeatherConditionsScreen(
         uiState = uiState,
         modifier = modifier,
+        onCityChange = viewModel::onCityChange,
+        onCheck = viewModel::check,
     )
 }
