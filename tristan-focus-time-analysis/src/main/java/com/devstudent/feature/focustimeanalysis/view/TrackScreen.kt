@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -69,10 +71,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.devstudent.feature.focustimeanalysis.model.Session
 import com.devstudent.feature.focustimeanalysis.model.format.TimeFormatter
+import com.devstudent.feature.focustimeanalysis.model.sensor.PhonePosture
 import com.devstudent.feature.focustimeanalysis.view.components.BarChart
 import com.devstudent.feature.focustimeanalysis.view.components.ChartBar
 import com.devstudent.feature.focustimeanalysis.view.components.TimerRing
@@ -91,6 +95,11 @@ fun TrackRoute(modifier: Modifier = Modifier) {
     val viewModel: TrackViewModel = viewModel(factory = TrackViewModel.Factory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.refresh() }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onScreenResumed()
+        onPauseOrDispose { viewModel.onScreenPaused() }
+    }
+    KeepScreenOn(enabled = uiState.posture != null)
     TrackScreen(
         uiState = uiState,
         onStart = viewModel::start,
@@ -99,6 +108,15 @@ fun TrackRoute(modifier: Modifier = Modifier) {
         onSeedDemoData = viewModel::seedDemoData,
         modifier = modifier,
     )
+}
+
+@Composable
+private fun KeepScreenOn(enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, enabled) {
+        view.keepScreenOn = enabled
+        onDispose { view.keepScreenOn = false }
+    }
 }
 
 @Composable
@@ -180,7 +198,11 @@ private fun TimerBlock(uiState: TrackUiState) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         TimerRing(
             elapsed = uiState.elapsed,
-            caption = if (uiState.running != null) "in session" else "ready",
+            caption = when {
+                uiState.running == null -> "ready"
+                uiState.posture == PhonePosture.FACE_DOWN -> "focus mode"
+                else -> "in session"
+            },
             active = uiState.running != null,
         )
         Spacer(Modifier.height(16.dp))
@@ -219,6 +241,7 @@ private fun SessionPanel(
         } else {
             RunningSession(
                 running = running,
+                posture = uiState.posture,
                 zone = uiState.zone,
                 onFinish = onFinish,
                 onDiscard = onDiscard,
@@ -325,6 +348,7 @@ private fun StartSessionButton(enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun RunningSession(
     running: Session,
+    posture: PhonePosture?,
     zone: ZoneId,
     onFinish: () -> Unit,
     onDiscard: () -> Unit,
@@ -357,6 +381,9 @@ private fun RunningSession(
                 style = MaterialTheme.typography.bodySmall,
                 color = FocusColors.MutedStrong,
             )
+        }
+        if (posture != null) {
+            PostureStatus(posture = posture, pickups = running.pickups)
         }
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -396,6 +423,35 @@ private fun RunningSession(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun PostureStatus(posture: PhonePosture, pickups: Int) {
+    Column {
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = FocusColors.Accent.copy(alpha = 0.16f))
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AnimatedContent(
+                targetState = posture,
+                modifier = Modifier.weight(1f),
+                transitionSpec = { fadeIn(tween(220, easing = FocusEaseOut)) togetherWith fadeOut(tween(140)) },
+                label = "posture",
+            ) { value ->
+                Text(
+                    text = postureMessage(value),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = if (value == PhonePosture.PICKED_UP) FocusColors.AccentText else FocusColors.Ink,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = pickupLabel(pickups),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = FocusColors.MutedStrong,
+            )
+        }
     }
 }
 
@@ -591,6 +647,12 @@ private fun DayLedger(day: DayHistory, today: LocalDate) {
                             style = MaterialTheme.typography.labelSmall,
                             color = FocusColors.AccentText,
                         )
+                    } else if (entry.session.pickups > 0) {
+                        Text(
+                            text = pickupLabel(entry.session.pickups),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FocusColors.MutedStrong,
+                        )
                     }
                 }
                 Spacer(Modifier.width(12.dp))
@@ -621,6 +683,18 @@ private fun SectionHeader(title: String, trailing: String? = null) {
             )
         }
     }
+}
+
+private fun postureMessage(posture: PhonePosture): String = when (posture) {
+    PhonePosture.WAITING -> "Put your phone face down"
+    PhonePosture.FACE_DOWN -> "Face down, focus mode on"
+    PhonePosture.PICKED_UP -> "Picked up. Put it back face down"
+}
+
+private fun pickupLabel(pickups: Int): String = when (pickups) {
+    0 -> "No pickups"
+    1 -> "1 pickup"
+    else -> "$pickups pickups"
 }
 
 private fun todaySummary(uiState: TrackUiState): String = when {

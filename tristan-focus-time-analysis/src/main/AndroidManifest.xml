@@ -3,10 +3,14 @@
     Manifest for the Focus Time Analytics feature (Tristan).
     It is merged into the app manifest automatically.
 
-    The INTERNET permission is already granted by :app, so you do not need it here.
-    Add ONLY the extra permissions your feature needs, e.g. for location:
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    The accelerometer needs no permission. It is declared as an optional
+    feature, so devices without one can still install the app and simply
+    track sessions without face-down focus mode.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature
+        android:name="android.hardware.sensor.accelerometer"
+        android:required="false" />
 
 </manifest>

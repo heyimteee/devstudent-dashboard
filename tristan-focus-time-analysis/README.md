@@ -16,6 +16,7 @@ Tracks focus sessions with a live timer, then analyses the stored sessions to sh
 - Enter what you are working on and start a session.
 - The timer is derived from the stored start time, so it is accurate after leaving the app, rotating the device, or a process restart.
 - Finish saves the session. Discard deletes it after a confirmation.
+- Face-down focus mode: while a session runs, the accelerometer shows whether the phone lies face down. Lifting the phone and putting it back counts as one pickup, stored on the session and shown on the running card and in the history. See [Face-down focus mode](#face-down-focus-mode).
 - Today's total, the last seven days, and a history grouped by day are shown underneath.
 
 ### Insights
@@ -42,7 +43,7 @@ model/
 
 viewmodel/
   TrackUiState.kt             running session, totals, history
-  TrackViewModel.kt           timer clock, start, finish, discard
+  TrackViewModel.kt           timer clock, start, finish, discard, sensor lifecycle
   InsightsUiState.kt          period, today, report
   InsightsViewModel.kt        combines sessions with the period
 
@@ -63,6 +64,54 @@ Room DAO ──Flow──▶ SessionRepository ──Flow──▶ ViewModel ─
 ```
 
 The ViewModel owns no Android views. The timer lives in `TrackViewModel`: a single coroutine ticks once a second while a session is running, and elapsed time is always read back from the stored start instant instead of a counter. Both ViewModels also receive a tick at the next local midnight, computed from the injected `Clock` in its zone, so an idle app moves to the new day without user action. There is at most one wake up per day and no polling. Track state is built on `Dispatchers.Default` through `flowOn`, and Insights analysis runs on the same injected `computeDispatcher`, while UI state is still collected on main in `viewModelScope`.
+
+## Face-down focus mode
+
+The feature uses one hardware sensor, the accelerometer (`Sensor.TYPE_ACCELEROMETER`). It measures acceleration along the X, Y and Z axes of the phone in m/s², including gravity. When the phone lies still, the reading is gravity alone, so the Z value tells which way the screen faces: about +9.8 face up, about -9.8 face down.
+
+### Setup, in order
+
+1. **Manifest.** The accelerometer needs no runtime permission. `src/main/AndroidManifest.xml` declares `android.hardware.sensor.accelerometer` with `required="false"`, so phones without one can still install the app.
+2. **Find the sensor.** `AccelerometerSensor` asks the application context for `SensorManager` and calls `getDefaultSensor(Sensor.TYPE_ACCELEROMETER)`. A null result means there is no accelerometer: `available` is false and the Track screen behaves as before.
+3. **Register and unregister.** `samples()` wraps `registerListener(listener, sensor, SENSOR_DELAY_UI)` in a `callbackFlow`, about 15 readings per second. `awaitClose` calls `unregisterListener`, so the listener exists only while somebody collects the Flow.
+4. **Tie it to the lifecycle.** `TrackRoute` uses `LifecycleResumeEffect` to call `onScreenResumed()` and `onScreenPaused()` on `TrackViewModel`. The ViewModel collects the sensor only while the screen is resumed and a session is running, using `collectLatest`, so pressing Home, opening the Insights tab, finishing or discarding cancels the collection and unregisters the listener.
+5. **Keep the screen awake.** While the posture is tracked, `TrackRoute` sets `keepScreenOn` on its view, so the activity is not paused when the phone lies face down for a long time.
+
+### From raw values to information
+
+```
+SensorEvent (x, y, z) ─▶ low-pass filter ─▶ normalise ─▶ hysteresis + settle time ─▶ posture
+                                                                                      │
+             Room UPDATE pickups + 1 ◀── PICKED_UP back to FACE_DOWN ◀────────────────┘
+                     │
+                     ▼
+        Flow ─▶ TrackViewModel ─▶ StateFlow ─▶ running card, history, Insights
+```
+
+| Step | What `FaceDownDetector` does |
+|------|------------------------------|
+| Low-pass filter | `gravity = 0.8 * gravity + 0.2 * reading` per axis, which keeps gravity and removes hand shake |
+| Normalise | `zRatio = gravity.z / length(gravity)`, from +1 face up to -1 face down |
+| Hysteresis | Enter face down below -0.8, leave it only above -0.6, so a tilted phone cannot flicker |
+| Settle time | A change must hold for 800 ms, so a bump or a quick flip is ignored |
+| Guard | Readings under 1 m/s² (free fall) are ignored |
+| Posture | `WAITING` until first put down, then `FACE_DOWN` or `PICKED_UP` |
+| Pickup | Counted when the phone goes from `PICKED_UP` back to `FACE_DOWN`, so lifting it to press Finish is never counted |
+
+The samples are processed on the injected `computeDispatcher` (`Dispatchers.Default`) through `flowOn`. A pickup is written with `UPDATE sessions SET pickups = pickups + 1`, and the Room Flow brings the new count back to the screen.
+
+### Trying it on the emulator
+
+The emulator has a virtual accelerometer. With a session running on the Track tab:
+
+```bash
+adb emu sensor set acceleration 0:0.3:-9.8   # face down: "Face down, focus mode on"
+adb emu sensor set acceleration 0:9.7:1.0    # picked up: "Picked up. Put it back face down"
+adb emu sensor set acceleration 0:0.3:-9.8   # face down again: "1 pickup"
+adb shell dumpsys sensorservice | grep AccelerometerSensor   # listener is registered
+```
+
+The same values can be set in Extended controls, Virtual sensors, in Android Studio.
 
 ## How the metrics are defined
 
@@ -102,7 +151,7 @@ The generator lives in `model/demo/DemoDataSeeder.kt`. Unit tests cover the quar
 ./gradlew :tristan-focus-time-analysis:lintDebug
 ```
 
-Unit tests cover day slicing, period boundaries, the midnight split, streaks, weekday averaging, running sessions, and time formatting.
+Unit tests cover day slicing, period boundaries, the midnight split, streaks, weekday averaging, running sessions, time formatting, the face-down detector, and when `TrackViewModel` registers and unregisters the sensor (with a fake sensor).
 
 ## Rules
 
