@@ -14,6 +14,10 @@ import com.devstudent.feature.focustimeanalysis.model.analysis.DayTotal
 import com.devstudent.feature.focustimeanalysis.model.analysis.SessionSlicer
 import com.devstudent.feature.focustimeanalysis.model.demo.DemoDataSeeder
 import com.devstudent.feature.focustimeanalysis.model.midnightTicks
+import com.devstudent.feature.focustimeanalysis.model.sensor.AccelerometerSensor
+import com.devstudent.feature.focustimeanalysis.model.sensor.FaceDownDetector
+import com.devstudent.feature.focustimeanalysis.model.sensor.MotionSensor
+import com.devstudent.feature.focustimeanalysis.model.sensor.PhonePosture
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -25,8 +29,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -35,6 +42,7 @@ class TrackViewModel(
     private val repository: SessionRepository,
     private val clock: Clock,
     private val demoSeeder: DemoDataSeeder?,
+    private val motionSensor: MotionSensor? = null,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
@@ -42,9 +50,11 @@ class TrackViewModel(
     private val now = MutableStateFlow(clock.millis())
     private val sessions: StateFlow<List<Session>> = repository.sessions
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val screenResumed = MutableStateFlow(false)
+    private val posture = MutableStateFlow<PhonePosture?>(null)
     private var ticker: Job? = null
 
-    val uiState: StateFlow<TrackUiState> = combine(sessions, now, ::buildState)
+    val uiState: StateFlow<TrackUiState> = combine(sessions, now, posture, ::buildState)
         .flowOn(computeDispatcher)
         .stateIn(
             scope = viewModelScope,
@@ -59,10 +69,26 @@ class TrackViewModel(
         viewModelScope.launch {
             midnightTicks(clock).collect { instant -> now.value = instant.toEpochMilli() }
         }
+        viewModelScope.launch {
+            val runningId = sessions
+                .map { list -> list.firstOrNull(Session::isRunning)?.id }
+                .distinctUntilChanged()
+            combine(screenResumed, runningId) { resumed, id -> id.takeIf { resumed } }
+                .distinctUntilChanged()
+                .collectLatest(::trackPosture)
+        }
     }
 
     fun refresh() {
         now.value = clock.millis()
+    }
+
+    fun onScreenResumed() {
+        screenResumed.value = true
+    }
+
+    fun onScreenPaused() {
+        screenResumed.value = false
     }
 
     fun start(title: String) {
@@ -95,6 +121,23 @@ class TrackViewModel(
         }
     }
 
+    private suspend fun trackPosture(sessionId: Long?) {
+        val sensor = motionSensor
+        if (sessionId == null || sensor == null || !sensor.available) {
+            posture.value = null
+            return
+        }
+        val detector = FaceDownDetector()
+        posture.value = detector.posture
+        sensor.samples()
+            .map(detector::update)
+            .flowOn(computeDispatcher)
+            .collect { update ->
+                posture.value = update.posture
+                if (update.pickup) repository.recordPickup(sessionId)
+            }
+    }
+
     private fun syncTicker(running: Boolean) {
         if (running && ticker == null) {
             ticker = viewModelScope.launch {
@@ -109,7 +152,7 @@ class TrackViewModel(
         }
     }
 
-    private fun buildState(sessions: List<Session>, nowMillis: Long): TrackUiState {
+    private fun buildState(sessions: List<Session>, nowMillis: Long, posture: PhonePosture?): TrackUiState {
         val instant = Instant.ofEpochMilli(nowMillis)
         val today = instant.atZone(zone).toLocalDate()
         val running = sessions.firstOrNull(Session::isRunning)
@@ -160,6 +203,7 @@ class TrackViewModel(
         return TrackUiState(
             running = running,
             elapsed = running?.durationAt(instant) ?: Duration.ZERO,
+            posture = posture.takeIf { running != null },
             todayTotal = todayTotal,
             todayCount = todayCount,
             lastSevenDays = lastSevenDays,
@@ -181,6 +225,7 @@ class TrackViewModel(
                     repository = FocusTimeDependencies.sessions(application),
                     clock = Clock.systemDefaultZone(),
                     demoSeeder = if (debuggable) DemoDataSeeder() else null,
+                    motionSensor = AccelerometerSensor(application),
                 )
             }
         }
