@@ -3,6 +3,7 @@ package com.devstudent.feature.passwordanalyzer.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.devstudent.feature.passwordanalyzer.model.PasswordAnalyzerRepository
+import com.devstudent.feature.passwordanalyzer.model.PasswordAnalyzerResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,21 +12,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 // ============================================================================
-//  VIEWMODEL layer (Candra)
+// VIEWMODEL layer (Candra)
 // ============================================================================
-//  - Holds the UI state (`uiState`) and survives configuration changes.
-//  - Receives user intents as functions (e.g. `fun refresh()`), asks the
-//    model/ layer for data, applies the feature logic, and emits new state.
-//  - Launch work with `viewModelScope.launch { ... }`. Heavy work / I/O
-//    belongs on `Dispatchers.IO` / `Dispatchers.Default` (ideally switched
-//    inside the repository with `withContext`).
+// - Holds the UI state (`uiState`) and survives configuration changes.
+// - Receives user intents as functions (e.g. `fun refresh()`), asks the
+//   model/ layer for data, applies the feature logic, and emits new state.
+// - Launch work with `viewModelScope.launch { ... }`. Heavy work / I/O
+//   belongs on `Dispatchers.IO` / `Dispatchers.Default` (ideally switched
+//   inside the repository with `withContext`).
 //
-//  Need a Context (e.g. for Room)? Change the parent to
-//  `AndroidViewModel(application)` - `viewModel()` in PasswordAnalyzerMain still works.
+// Need a Context (e.g. for Room)? Change the parent to
+// `AndroidViewModel(application)` - `viewModel()` in PasswordAnalyzerMain still works.
 // ============================================================================
 
 /** Holds state and business logic for the Password Entropy Analyzer feature. */
-
 class PasswordAnalyzerViewModel : ViewModel() {
 
     private val repository = PasswordAnalyzerRepository()
@@ -38,15 +38,27 @@ class PasswordAnalyzerViewModel : ViewModel() {
     private var analyzeJob: Job? = null
 
     fun onPasswordChanged(newPassword: String) {
+        analyzeJob?.cancel()
+        if (newPassword.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    passwordInput = newPassword,
+                    isAnalyzing = false,
+                    errorMessage = "Warning: Password field is empty.",
+                    result = PasswordAnalyzerResult()
+                )
+            }
+            return
+        }
+
         _uiState.update {
             it.copy(
                 passwordInput = newPassword,
-                isAnalyzing = newPassword.isNotEmpty(),
+                isAnalyzing = true,
                 errorMessage = null
             )
         }
 
-        analyzeJob?.cancel()
         analyzeJob = viewModelScope.launch {
             try {
                 val analysisResult = repository.analyzePassword(newPassword)

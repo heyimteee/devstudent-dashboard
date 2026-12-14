@@ -2,28 +2,24 @@ package com.devstudent.feature.passwordanalyzer.model
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.ln
-import kotlin.math.pow
-import kotlin.math.roundToInt
 
 // ============================================================================
-//  MODEL / DATA layer (Candra)
+// MODEL / DATA layer (Candra)
 // ============================================================================
-//  Data source for this feature: Local, in-memory processing (the password is NEVER saved)
+// Data source for this feature: Local, in-memory processing (the password is NEVER saved)
 //
-//  Everything about getting and shaping data lives in model/:
-//  - data classes / DTOs for the JSON or DB rows
-//  - Retrofit API interface, Room entity/DAO/database, etc.
-//  - this repository: the single entry point the ViewModel talks to. It fetches
-//    raw data, converts it to clean models, and does it off the main thread
-//    (`withContext(Dispatchers.IO) { ... }`).
+// Everything about getting and shaping data lives in model/:
+// - data classes / DTOs for the JSON or DB rows
+// - Retrofit API interface, Room entity/DAO/database, etc.
+// - this repository: the single entry point the ViewModel talks to. It fetches
+//   raw data, converts it to clean models, and does it off the main thread
+//   (`withContext(Dispatchers.IO) { ... }`).
 //
-//  Organise sub-packages however you like (e.g. model/remote, model/local).
-//  API keys must NOT be hardcoded/committed - see the README.
+// Organise sub-packages however you like (e.g. model/remote, model/local).
+// API keys must NOT be hardcoded/committed - see the README.
 // ============================================================================
 
 /** Single source of data for the Password Entropy Analyzer feature. */
-
 enum class PasswordStrengthLevel(val label: String) {
     NONE("UNTESTED"),
     VERY_WEAK("VERY WEAK"),
@@ -35,10 +31,7 @@ enum class PasswordStrengthLevel(val label: String) {
 
 data class PasswordAnalyzerResult(
     val length: Int = 0,
-    val analysisBits: Double = 0.0,
-    val score: Int = 0,
     val strengthLevel: PasswordStrengthLevel = PasswordStrengthLevel.NONE,
-    val estimatedCrackTime: String = "-",
     val hasLowercase: Boolean = false,
     val hasUppercase: Boolean = false,
     val hasDigit: Boolean = false,
@@ -46,56 +39,45 @@ data class PasswordAnalyzerResult(
 )
 
 sealed interface PasswordAnalyzerIntent {
-    data class PasswordChanged(val value: String) : PasswordAnalyzerIntent
-    data object ToggleVisibility : PasswordAnalyzerIntent
-    data object Clear : PasswordAnalyzerIntent
-}
-
-class PasswordAnalyzerRepository {
-    private val guessesPerSecond: Double = 10_000_000_000.0
-
-    suspend fun analyzePassword(password: String): PasswordAnalyzerResult =
-        withContext(Dispatchers.Default) {
+    data class AnalyzePassword(val password: String) : PasswordAnalyzerIntent {
+        fun calculateStrength(): PasswordAnalyzerResult {
             if (password.isEmpty()) {
-                return@withContext PasswordAnalyzerResult()
+                return PasswordAnalyzerResult()
             }
 
-            val hasLower = password.any { it.isLowerCase() }
-            val hasUpper = password.any { it.isUpperCase() }
-            val hasDigit = password.any { it.isDigit() }
-            val hasSymbol = password.any { !it.isLetterOrDigit() }
+            val hasLower = password.hasLowerCase()
+            val hasUpper = password.hasUpperCase()
+            val hasDigit = password.hasDigit()
+            val hasSymbol = password.hasSpecialChar()
 
-            var charsetPool = 0
-            if (hasLower) charsetPool += 26
-            if (hasUpper) charsetPool += 26
-            if (hasDigit) charsetPool += 10
-            if (hasSymbol) charsetPool += 32
-            val effectivePool = charsetPool.coerceAtLeast(1)
-
-            val rawEntropy = password.length * (ln(effectivePool.toDouble()) / ln(2.0))
-            val roundedEntropy = (rawEntropy * 100.0).roundToInt() / 100.0
-
-            val score = ((rawEntropy / 100.0) * 100.0)
-                .roundToInt()
-                .coerceIn(1, 100)
-
-            val level = when (score) {
-                in 1..24 -> PasswordStrengthLevel.VERY_WEAK
-                in 25..44 -> PasswordStrengthLevel.WEAK
-                in 45..64 -> PasswordStrengthLevel.MODERATE
-                in 65..84 -> PasswordStrengthLevel.STRONG
-                else -> PasswordStrengthLevel.VERY_STRONG
+            val strengthLevel = when {
+                password.length in 0..7 -> PasswordStrengthLevel.WEAK
+                password.length in 8..10 -> {
+                    if (hasLower || hasUpper || hasDigit || hasSymbol) {
+                        PasswordStrengthLevel.MODERATE
+                    } else {
+                        PasswordStrengthLevel.WEAK
+                    }
+                }
+                password.length in 11..16 -> {
+                    if (hasLower && hasUpper) {
+                        PasswordStrengthLevel.STRONG
+                    } else {
+                        PasswordStrengthLevel.MODERATE
+                    }
+                }
+                else -> { // length > 16
+                    when {
+                        hasLower && hasUpper && hasDigit && hasSymbol -> PasswordStrengthLevel.VERY_STRONG
+                        hasLower && hasUpper -> PasswordStrengthLevel.STRONG
+                        else -> PasswordStrengthLevel.MODERATE
+                    }
+                }
             }
 
-            val averageGuesses = 0.5 * 2.0.pow(rawEntropy.coerceAtMost(256.0))
-            val secondsToCrack = averageGuesses / guessesPerSecond
-
-            PasswordAnalyzerResult(
+            return PasswordAnalyzerResult(
                 length = password.length,
-                analysisBits = roundedEntropy,
-                score = score,
-                strengthLevel = level,
-                estimatedCrackTime = formatDuration(secondsToCrack),
+                strengthLevel = strengthLevel,
                 hasLowercase = hasLower,
                 hasUppercase = hasUpper,
                 hasDigit = hasDigit,
@@ -103,22 +85,23 @@ class PasswordAnalyzerRepository {
             )
         }
 
-    private fun formatDuration(seconds: Double): String {
-        val minute = 60.0
-        val hour = 3_600.0
-        val day = 86_400.0
-        val year = 31_536_000.0
+        private fun CharSequence.hasLowerCase(): Boolean =
+            Regex("[a-z]").containsMatchIn(this)
 
-        return when {
-            seconds < 1.0 -> "< 1 second"
-            seconds < minute -> "${seconds.roundToInt()} second"
-            seconds < hour -> "${(seconds / minute).roundToInt()} minutes"
-            seconds < day -> "${(seconds / hour).roundToInt()} hours"
-            seconds < year -> "${(seconds / day).roundToInt()} days"
-            seconds < year * 1_000 -> "${(seconds / year).roundToInt()} years"
-            seconds < year * 1_000_000 -> "${(seconds / (year * 1_000)).roundToInt()} thousand years"
-            seconds < year * 1_000_000_000 -> "${(seconds / (year * 1_000_000)).roundToInt()} million years"
-            else -> "Millions years"
-        }
+        private fun CharSequence.hasUpperCase(): Boolean =
+            Regex("[A-Z]").containsMatchIn(this)
+
+        private fun CharSequence.hasDigit(): Boolean =
+            Regex("[0-9]").containsMatchIn(this)
+
+        private fun CharSequence.hasSpecialChar(): Boolean =
+            Regex("[^a-zA-Z0-9]").containsMatchIn(this)
     }
+}
+
+class PasswordAnalyzerRepository {
+    suspend fun analyzePassword(password: String): PasswordAnalyzerResult =
+        withContext(Dispatchers.Default) {
+            PasswordAnalyzerIntent.AnalyzePassword(password).calculateStrength()
+        }
 }
