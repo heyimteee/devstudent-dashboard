@@ -1,7 +1,10 @@
+```
 package com.devstudent.feature.passwordanalyzer.model
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.log2
 
 // ============================================================================
 // MODEL / DATA layer (Candra)
@@ -19,7 +22,7 @@ import kotlinx.coroutines.withContext
 // API keys must NOT be hardcoded/committed - see the README.
 // ============================================================================
 
-/** Single source of data for the Password Entropy Analyzer feature. */
+/** Strength tiers derived from password entropy in bits. */
 enum class PasswordStrengthLevel(val label: String) {
     NONE("UNTESTED"),
     VERY_WEAK("VERY WEAK"),
@@ -31,6 +34,7 @@ enum class PasswordStrengthLevel(val label: String) {
 
 data class PasswordAnalyzerResult(
     val length: Int = 0,
+    val entropyBits: Double = 0.0,
     val strengthLevel: PasswordStrengthLevel = PasswordStrengthLevel.NONE,
     val hasLowercase: Boolean = false,
     val hasUppercase: Boolean = false,
@@ -45,38 +49,38 @@ sealed interface PasswordAnalyzerIntent {
                 return PasswordAnalyzerResult()
             }
 
-            val hasLower = password.hasLowerCase()
-            val hasUpper = password.hasUpperCase()
-            val hasDigit = password.hasDigit()
-            val hasSymbol = password.hasSpecialChar()
+            val hasLower = password.any { it.isLowerCase() }
+            val hasUpper = password.any { it.isUpperCase() }
+            val hasDigit = password.any { it.isDigit() }
+            val hasSymbol = password.any { !it.isLetterOrDigit() }
+
+            var poolSize = 0
+            if (hasLower) poolSize += 26
+            if (hasUpper) poolSize += 26
+            if (hasDigit) poolSize += 10
+            if (hasSymbol) poolSize += 32
+
+            val uniqueLength = password.toSet().size
+            val entropyBits = if (poolSize &gt; 0) {
+                uniqueLength * log2(poolSize.toDouble())
+            } else {
+                0.0
+            }
+
+            val isCommon = password.lowercase() in COMMON_PASSWORDS
 
             val strengthLevel = when {
-                password.length in 0..7 -> PasswordStrengthLevel.WEAK
-                password.length in 8..10 -> {
-                    if (hasLower || hasUpper || hasDigit || hasSymbol) {
-                        PasswordStrengthLevel.MODERATE
-                    } else {
-                        PasswordStrengthLevel.WEAK
-                    }
-                }
-                password.length in 11..16 -> {
-                    if (hasLower && hasUpper) {
-                        PasswordStrengthLevel.STRONG
-                    } else {
-                        PasswordStrengthLevel.MODERATE
-                    }
-                }
-                else -> { // length > 16
-                    when {
-                        hasLower && hasUpper && hasDigit && hasSymbol -> PasswordStrengthLevel.VERY_STRONG
-                        hasLower && hasUpper -> PasswordStrengthLevel.STRONG
-                        else -> PasswordStrengthLevel.MODERATE
-                    }
-                }
+                isCommon -&gt; PasswordStrengthLevel.VERY_WEAK
+                entropyBits &lt; 28.0 -&gt; PasswordStrengthLevel.VERY_WEAK
+                entropyBits &lt; 36.0 -&gt; PasswordStrengthLevel.WEAK
+                entropyBits &lt; 60.0 -&gt; PasswordStrengthLevel.MODERATE
+                entropyBits &lt; 80.0 -&gt; PasswordStrengthLevel.STRONG
+                else -&gt; PasswordStrengthLevel.VERY_STRONG
             }
 
             return PasswordAnalyzerResult(
                 length = password.length,
+                entropyBits = entropyBits,
                 strengthLevel = strengthLevel,
                 hasLowercase = hasLower,
                 hasUppercase = hasUpper,
@@ -85,23 +89,31 @@ sealed interface PasswordAnalyzerIntent {
             )
         }
 
-        private fun CharSequence.hasLowerCase(): Boolean =
-            Regex("[a-z]").containsMatchIn(this)
-
-        private fun CharSequence.hasUpperCase(): Boolean =
-            Regex("[A-Z]").containsMatchIn(this)
-
-        private fun CharSequence.hasDigit(): Boolean =
-            Regex("[0-9]").containsMatchIn(this)
-
-        private fun CharSequence.hasSpecialChar(): Boolean =
-            Regex("[^a-zA-Z0-9]").containsMatchIn(this)
+        companion object {
+            private val COMMON_PASSWORDS = setOf(
+                "password",
+                "password123",
+                "123456",
+                "12345678",
+                "123456789",
+                "qwerty",
+                "abc123",
+                "letmein",
+                "admin",
+                "welcome"
+            )
+        }
     }
 }
 
-class PasswordAnalyzerRepository {
+/** Single source of data for the Password Entropy Analyzer feature. */
+class PasswordAnalyzerRepository(
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default
+) {
     suspend fun analyzePassword(password: String): PasswordAnalyzerResult =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             PasswordAnalyzerIntent.AnalyzePassword(password).calculateStrength()
         }
 }
+
+```

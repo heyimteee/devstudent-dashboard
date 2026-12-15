@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -21,7 +23,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.devstudent.feature.passwordanalyzer.model.PasswordAnalyzerResult
+import com.devstudent.feature.passwordanalyzer.model.PasswordStrengthLevel
 import com.devstudent.feature.passwordanalyzer.viewmodel.PasswordAnalyzerUiState
+import java.util.Locale
 
 // ============================================================================
 // VIEW layer (Candra)
@@ -31,8 +36,6 @@ import com.devstudent.feature.passwordanalyzer.viewmodel.PasswordAnalyzerUiState
 // - Send user actions UP as lambdas, e.g. `onRefresh: () -> Unit`, and let
 //   PasswordAnalyzerMain wire them to ViewModel functions.
 // - Split into as many composables/files inside view/ as you like.
-//
-// Everything below is a placeholder - replace it with your real UI.
 // ============================================================================
 
 /** Main screen of the Password Entropy Analyzer feature; renders [uiState]. */
@@ -49,6 +52,7 @@ fun PasswordAnalyzerScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -104,6 +108,12 @@ fun PasswordAnalyzerScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
+        } else if (uiState.passwordInput.isEmpty()) {
+            Text(
+                text = "Type a password to analyze it.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -114,6 +124,11 @@ fun PasswordAnalyzerScreen(
                 Text(
                     text = "Strength Level: ${result.strengthLevel.label}",
                     style = MaterialTheme.typography.titleMedium,
+                )
+
+                Text(
+                    text = "Entropy: ${String.format(Locale.US, "%.1f", result.entropyBits)} bits",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
 
                 Text(
@@ -131,9 +146,31 @@ fun PasswordAnalyzerScreen(
 
 @Preview(showBackground = true)
 @Composable
-private fun PasswordAnalyzerScreenPreview() {
+private fun PasswordAnalyzerScreenEmptyPreview() {
     MaterialTheme {
         PasswordAnalyzerScreen(uiState = PasswordAnalyzerUiState())
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PasswordAnalyzerScreenFilledPreview() {
+    MaterialTheme {
+        PasswordAnalyzerScreen(
+            uiState = PasswordAnalyzerUiState(
+                passwordInput = "S3cur3!Pass#2026",
+                isPasswordVisible = true,
+                result = PasswordAnalyzerResult(
+                    length = 16,
+                    entropyBits = 91.8,
+                    strengthLevel = PasswordStrengthLevel.VERY_STRONG,
+                    hasLowercase = true,
+                    hasUppercase = true,
+                    hasDigit = true,
+                    hasSymbol = true,
+                ),
+            )
+        )
     }
 }
 

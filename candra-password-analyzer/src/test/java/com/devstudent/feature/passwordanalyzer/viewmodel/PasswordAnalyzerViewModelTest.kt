@@ -1,5 +1,6 @@
 package com.devstudent.feature.passwordanalyzer.viewmodel
 
+import com.devstudent.feature.passwordanalyzer.model.PasswordAnalyzerRepository
 import com.devstudent.feature.passwordanalyzer.model.PasswordStrengthLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,7 +26,9 @@ class PasswordAnalyzerViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        viewModel = PasswordAnalyzerViewModel()
+        viewModel = PasswordAnalyzerViewModel(
+            repository = PasswordAnalyzerRepository(testDispatcher)
+        )
     }
 
     @After
@@ -41,12 +44,13 @@ class PasswordAnalyzerViewModelTest {
         assertFalse(state.isPasswordVisible)
         assertFalse(state.isAnalyzing)
         assertNull(state.errorMessage)
+        assertEquals(0.0, state.result.entropyBits, 0.01)
         assertEquals(PasswordStrengthLevel.NONE, state.result.strengthLevel)
     }
 
     @Test
-    fun `empty password triggers warning notification and skips analysis`() = runTest {
-        viewModel.onPasswordChanged("Abcdefghijk")
+    fun `empty password resets result and clears errorMessage`() = runTest {
+        viewModel.onPasswordChanged("Abcdefghijkl")
         advanceUntilIdle()
 
         viewModel.onPasswordChanged("")
@@ -54,13 +58,27 @@ class PasswordAnalyzerViewModelTest {
         val state = viewModel.uiState.value
         assertEquals("", state.passwordInput)
         assertFalse(state.isAnalyzing)
-        assertEquals("Warning: Password field is empty.", state.errorMessage)
+        assertNull(state.errorMessage)
+        assertEquals(0.0, state.result.entropyBits, 0.01)
         assertEquals(PasswordStrengthLevel.NONE, state.result.strengthLevel)
     }
 
     @Test
-    fun `valid password updates result and clears errorMessage`() = runTest {
-        viewModel.onPasswordChanged("")
+    fun `rapid password changes cancel previous job without setting cancellation error`() = runTest {
+        viewModel.onPasswordChanged("Abcdefghijkl")
+        viewModel.onPasswordChanged("S3cur3!Pass#2026")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("S3cur3!Pass#2026", state.passwordInput)
+        assertFalse(state.isAnalyzing)
+        assertNull(state.errorMessage)
+        assertEquals(PasswordStrengthLevel.VERY_STRONG, state.result.strengthLevel)
+        assertTrue(state.result.entropyBits >= 80.0)
+    }
+
+    @Test
+    fun `valid password updates result and entropyBits`() = runTest {
         viewModel.onPasswordChanged("Abcdefghijklmnop1!")
         advanceUntilIdle()
 
@@ -69,6 +87,7 @@ class PasswordAnalyzerViewModelTest {
         assertFalse(state.isAnalyzing)
         assertNull(state.errorMessage)
         assertEquals(PasswordStrengthLevel.VERY_STRONG, state.result.strengthLevel)
+        assertTrue(state.result.entropyBits >= 80.0)
     }
 
     @Test
@@ -84,7 +103,7 @@ class PasswordAnalyzerViewModelTest {
 
     @Test
     fun `clear resets uiState to default`() = runTest {
-        viewModel.onPasswordChanged("Abcdefghijk")
+        viewModel.onPasswordChanged("Abcdefghijkl")
         viewModel.toggleVisibility()
         advanceUntilIdle()
 
@@ -94,6 +113,7 @@ class PasswordAnalyzerViewModelTest {
         assertEquals("", state.passwordInput)
         assertFalse(state.isPasswordVisible)
         assertNull(state.errorMessage)
+        assertEquals(0.0, state.result.entropyBits, 0.01)
         assertEquals(PasswordStrengthLevel.NONE, state.result.strengthLevel)
     }
 }

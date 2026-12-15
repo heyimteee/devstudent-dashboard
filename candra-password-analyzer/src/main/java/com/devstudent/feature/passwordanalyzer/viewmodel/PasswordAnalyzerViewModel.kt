@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.devstudent.feature.passwordanalyzer.model.PasswordAnalyzerRepository
 import com.devstudent.feature.passwordanalyzer.model.PasswordAnalyzerResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,9 +27,9 @@ import kotlinx.coroutines.launch
 // ============================================================================
 
 /** Holds state and business logic for the Password Entropy Analyzer feature. */
-class PasswordAnalyzerViewModel : ViewModel() {
-
-    private val repository = PasswordAnalyzerRepository()
+class PasswordAnalyzerViewModel @JvmOverloads constructor(
+    private val repository: PasswordAnalyzerRepository = PasswordAnalyzerRepository()
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PasswordAnalyzerUiState())
 
@@ -44,7 +45,7 @@ class PasswordAnalyzerViewModel : ViewModel() {
                 it.copy(
                     passwordInput = newPassword,
                     isAnalyzing = false,
-                    errorMessage = "Warning: Password field is empty.",
+                    errorMessage = null,
                     result = PasswordAnalyzerResult()
                 )
             }
@@ -69,6 +70,8 @@ class PasswordAnalyzerViewModel : ViewModel() {
                         errorMessage = null
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
