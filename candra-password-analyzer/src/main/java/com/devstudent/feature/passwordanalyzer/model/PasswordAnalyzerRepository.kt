@@ -1,4 +1,3 @@
-```
 package com.devstudent.feature.passwordanalyzer.model
 
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,7 +21,7 @@ import kotlin.math.log2
 // API keys must NOT be hardcoded/committed - see the README.
 // ============================================================================
 
-/** Strength tiers derived from password entropy in bits. */
+/** Strength tiers derived from estimated password entropy in bits. */
 enum class PasswordStrengthLevel(val label: String) {
     NONE("UNTESTED"),
     VERY_WEAK("VERY WEAK"),
@@ -60,22 +59,21 @@ sealed interface PasswordAnalyzerIntent {
             if (hasDigit) poolSize += 10
             if (hasSymbol) poolSize += 32
 
-            val uniqueLength = password.toSet().size
-            val entropyBits = if (poolSize &gt; 0) {
-                uniqueLength * log2(poolSize.toDouble())
+            val effectiveLength = password.toSet().size
+            val entropyBits = if (poolSize > 0) {
+                effectiveLength * log2(poolSize.toDouble())
             } else {
                 0.0
             }
 
             val isCommon = password.lowercase() in COMMON_PASSWORDS
-
             val strengthLevel = when {
-                isCommon -&gt; PasswordStrengthLevel.VERY_WEAK
-                entropyBits &lt; 28.0 -&gt; PasswordStrengthLevel.VERY_WEAK
-                entropyBits &lt; 36.0 -&gt; PasswordStrengthLevel.WEAK
-                entropyBits &lt; 60.0 -&gt; PasswordStrengthLevel.MODERATE
-                entropyBits &lt; 80.0 -&gt; PasswordStrengthLevel.STRONG
-                else -&gt; PasswordStrengthLevel.VERY_STRONG
+                isCommon -> PasswordStrengthLevel.VERY_WEAK
+                entropyBits < 28.0 -> PasswordStrengthLevel.VERY_WEAK
+                entropyBits < 36.0 -> PasswordStrengthLevel.WEAK
+                entropyBits < 60.0 -> PasswordStrengthLevel.MODERATE
+                entropyBits < 80.0 -> PasswordStrengthLevel.STRONG
+                else -> PasswordStrengthLevel.VERY_STRONG
             }
 
             return PasswordAnalyzerResult(
@@ -89,8 +87,8 @@ sealed interface PasswordAnalyzerIntent {
             )
         }
 
-        companion object {
-            private val COMMON_PASSWORDS = setOf(
+        private companion object {
+            val COMMON_PASSWORDS = setOf(
                 "password",
                 "password123",
                 "123456",
@@ -100,7 +98,9 @@ sealed interface PasswordAnalyzerIntent {
                 "abc123",
                 "letmein",
                 "admin",
-                "welcome"
+                "welcome",
+                "iloveyou",
+                "monkey"
             )
         }
     }
@@ -115,5 +115,3 @@ class PasswordAnalyzerRepository(
             PasswordAnalyzerIntent.AnalyzePassword(password).calculateStrength()
         }
 }
-
-```
