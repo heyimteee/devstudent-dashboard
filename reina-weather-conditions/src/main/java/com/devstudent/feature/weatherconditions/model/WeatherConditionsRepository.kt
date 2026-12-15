@@ -1,22 +1,69 @@
 package com.devstudent.feature.weatherconditions.model
 
-// ============================================================================
-//  MODEL / DATA layer (Reina)
-// ============================================================================
-//  Data source for this feature: OpenWeather API
-//
-//  Everything about getting and shaping data lives in model/:
-//  - data classes / DTOs for the JSON or DB rows
-//  - Retrofit API interface, Room entity/DAO/database, etc.
-//  - this repository: the single entry point the ViewModel talks to. It fetches
-//    raw data, converts it to clean models, and does it off the main thread
-//    (`withContext(Dispatchers.IO) { ... }`).
-//
-//  Organise sub-packages however you like (e.g. model/remote, model/local).
-//  API keys must NOT be hardcoded/committed - see the README.
-// ============================================================================
+import com.google.gson.annotations.SerializedName
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.GET
+import retrofit2.http.Query
+
+// ---- DTO (bentuk JSON dari OpenWeather) ----
+data class ForecastResponse(val list: List<ForecastItemDto>)
+
+data class ForecastItemDto(
+    @SerializedName("dt_txt") val dtTxt: String,
+    val main: MainDto,
+    val weather: List<WeatherDto>,
+    val wind: WindDto,
+    val pop: Double = 0.0,           // peluang hujan 0.0 - 1.0
+)
+
+data class MainDto(val temp: Double)
+data class WeatherDto(val id: Int, val description: String)
+data class WindDto(val speed: Double) // meter/detik
+
+// ---- Model bersih untuk ViewModel ----
+data class WeatherSlot(
+    val time: String,
+    val tempC: Int,
+    val description: String,
+    val rainChancePercent: Int,
+    val windKmh: Int,
+    val isThunderstorm: Boolean,
+)
+
+interface WeatherApi {
+    @GET("data/2.5/forecast")
+    suspend fun getForecast(
+        @Query("q") city: String,
+        @Query("appid") apiKey: String,
+        @Query("units") units: String = "metric",
+        @Query("cnt") count: Int = 4,   // 4 x 3 jam = 12 jam ke depan
+    ): ForecastResponse
+}
 
 /** Single source of data for the Commute & Rain Advisor feature. */
 class WeatherConditionsRepository {
-    // TODO(Reina): implement your data access here.
+
+    private val api: WeatherApi = Retrofit.Builder()
+        .baseUrl("https://api.openweathermap.org/")
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+        .create(WeatherApi::class.java)
+
+    suspend fun getSlots(city: String, apiKey: String): List<WeatherSlot> =
+        withContext(Dispatchers.IO) {
+            api.getForecast(city, apiKey).list.map { it.toSlot() }
+        }
+
+    private fun ForecastItemDto.toSlot() = WeatherSlot(
+        time = dtTxt.substring(11, 16),                       // "15:00"
+        tempC = main.temp.toInt(),
+        description = weather.firstOrNull()?.description.orEmpty()
+            .replaceFirstChar { it.uppercase() },
+        rainChancePercent = (pop * 100).toInt(),
+        windKmh = (wind.speed * 3.6).toInt(),                 // m/s -> km/jam
+        isThunderstorm = weather.any { it.id in 200..232 },
+    )
 }

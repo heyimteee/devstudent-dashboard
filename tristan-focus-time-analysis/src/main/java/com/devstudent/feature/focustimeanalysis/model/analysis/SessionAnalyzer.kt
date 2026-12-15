@@ -40,7 +40,16 @@ class SessionAnalyzer(private val zone: ZoneId) {
             topActivity = topActivity(relevant, now),
             dailySeries = dailySeries,
             weeklySeries = weeklySeries(byDate, monthStart, today),
+            movingAverage = movingAverage(byDate, days),
+            pickups = relevant.sumOf(Session::pickups),
+            pickupsPerHour = pickupsPerHour(relevant, now),
         )
+    }
+
+    private fun pickupsPerHour(sessions: List<Session>, now: Instant): Double {
+        val time = sessions.fold(Duration.ZERO) { acc, session -> acc + session.durationAt(now) }
+        if (time.isZero) return 0.0
+        return sessions.sumOf(Session::pickups) / (time.toMillis() / MILLIS_PER_HOUR)
     }
 
     private fun daysBetween(start: LocalDate, endInclusive: LocalDate): List<LocalDate> {
@@ -79,13 +88,14 @@ class SessionAnalyzer(private val zone: ZoneId) {
 
     private fun busiestWeekday(dailySeries: List<DayTotal>): WeekdayTotal? =
         dailySeries
-            .filter { it.duration > Duration.ZERO }
             .groupBy { it.date.dayOfWeek }
             .map { (dayOfWeek, days) ->
                 val total = days.fold(Duration.ZERO) { acc, day -> acc + day.duration }
                 WeekdayTotal(dayOfWeek, total.dividedBy(days.size.toLong()))
             }
-            .maxByOrNull { it.average }
+            .filter { it.average > Duration.ZERO }
+            .sortedWith(compareByDescending<WeekdayTotal> { it.average }.thenBy { it.dayOfWeek.value })
+            .firstOrNull()
 
     private fun topTimeOfDay(sessions: List<Session>, now: Instant): TimeOfDayTotal? =
         sessions
@@ -120,5 +130,10 @@ class SessionAnalyzer(private val zone: ZoneId) {
             cursor = weekEnd.plusDays(1)
         }
         return weeks
+    }
+
+    private companion object {
+
+        const val MILLIS_PER_HOUR = 3_600_000.0
     }
 }

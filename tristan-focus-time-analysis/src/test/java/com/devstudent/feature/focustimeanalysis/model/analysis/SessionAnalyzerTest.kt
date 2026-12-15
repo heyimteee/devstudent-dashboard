@@ -16,13 +16,79 @@ class SessionAnalyzerTest {
     private val analyzer = SessionAnalyzer(zone)
     private val now: Instant = Instant.parse("2026-03-20T15:00:00Z")
 
-    private fun session(id: Long, title: String = "PAM", start: String, end: String? = null): Session =
+    private fun session(
+        id: Long,
+        title: String = "PAM",
+        start: String,
+        end: String? = null,
+        pickups: Int = 0,
+    ): Session =
         Session(
             id = id,
             title = title,
             start = Instant.parse(start),
             end = end?.let { Instant.parse(it) },
+            pickups = pickups,
         )
+
+    @Test
+    fun pickupsPerHourDividesPickupsBySessionHours() {
+        val sessions = listOf(
+            session(1, start = "2026-03-16T02:00:00Z", end = "2026-03-16T03:00:00Z", pickups = 3),
+            session(2, start = "2026-03-17T02:00:00Z", end = "2026-03-17T05:00:00Z", pickups = 1),
+            session(3, start = "2026-03-05T02:00:00Z", end = "2026-03-05T04:00:00Z", pickups = 9),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        assertEquals(4, report.pickups)
+        assertEquals(1.0, report.pickupsPerHour, 1e-9)
+    }
+
+    @Test
+    fun monthPeriodIncludesEarlierPickups() {
+        val sessions = listOf(
+            session(1, start = "2026-03-16T02:00:00Z", end = "2026-03-16T03:00:00Z", pickups = 3),
+            session(2, start = "2026-03-05T02:00:00Z", end = "2026-03-05T04:00:00Z", pickups = 3),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.MONTH, now)
+
+        assertEquals(6, report.pickups)
+        assertEquals(2.0, report.pickupsPerHour, 1e-9)
+    }
+
+    @Test
+    fun periodWithoutPickupsHasAZeroRate() {
+        val sessions = listOf(
+            session(1, start = "2026-03-16T02:00:00Z", end = "2026-03-16T04:00:00Z"),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        assertEquals(0, report.pickups)
+        assertEquals(0.0, report.pickupsPerHour, 0.0)
+    }
+
+    @Test
+    fun emptyPeriodHasAZeroRate() {
+        val report = analyzer.analyze(emptyList(), AnalysisPeriod.WEEK, now)
+
+        assertEquals(0, report.pickups)
+        assertEquals(0.0, report.pickupsPerHour, 0.0)
+    }
+
+    @Test
+    fun runningSessionCountsItsTimeUpToNow() {
+        val sessions = listOf(
+            session(1, start = "2026-03-20T13:00:00Z", pickups = 1),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        assertEquals(1, report.pickups)
+        assertEquals(0.5, report.pickupsPerHour, 1e-9)
+    }
 
     @Test
     fun emptyHistoryReturnsZeroedReport() {
@@ -31,7 +97,9 @@ class SessionAnalyzerTest {
         assertEquals(Duration.ZERO, report.total)
         assertEquals(0, report.sessionCount)
         assertEquals(0, report.currentStreak)
-        assertEquals(5, report.dailySeries.size)
+        assertEquals(7, report.dailySeries.size)
+        assertEquals(LocalDate.of(2026, 3, 14), report.dailySeries.first().date)
+        assertEquals(LocalDate.of(2026, 3, 20), report.dailySeries.last().date)
         assertNull(report.bestDay)
         assertNull(report.longestSession)
         assertNull(report.topActivity)
@@ -52,7 +120,8 @@ class SessionAnalyzerTest {
         assertEquals(LocalDate.of(2026, 3, 17), report.bestDay?.date)
         assertEquals(Duration.ofHours(3), report.bestDay?.duration)
         assertEquals(3, report.sessionCount)
-        assertEquals(Duration.ofHours(1), report.dailyAverage)
+        assertEquals(7, report.daysElapsed)
+        assertEquals(Duration.ofMinutes(300).dividedBy(7), report.dailyAverage)
     }
 
     @Test
@@ -82,6 +151,42 @@ class SessionAnalyzerTest {
         assertEquals(Duration.ofHours(1), month.total)
         assertEquals(Duration.ZERO, month.weekTotal)
         assertEquals(Duration.ofHours(1), month.monthTotal)
+    }
+
+    @Test
+    fun mondayReportIncludesPreviousThursdayAndFriday() {
+        val mondayNow = Instant.parse("2026-03-23T15:00:00Z")
+        val sessions = listOf(
+            session(1, "Thursday", "2026-03-19T02:00:00Z", "2026-03-19T03:00:00Z"),
+            session(2, "Friday", "2026-03-20T02:00:00Z", "2026-03-20T04:00:00Z"),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, mondayNow)
+
+        assertEquals(Duration.ofHours(3), report.total)
+        assertEquals(Duration.ofHours(3), report.weekTotal)
+        assertEquals(2, report.sessionCount)
+        assertEquals(7, report.dailySeries.size)
+        assertEquals(LocalDate.of(2026, 3, 17), report.dailySeries.first().date)
+        assertEquals(LocalDate.of(2026, 3, 23), report.dailySeries.last().date)
+        assertEquals(LocalDate.of(2026, 3, 20), report.bestDay?.date)
+        assertEquals(Duration.ofHours(2), report.bestDay?.duration)
+    }
+
+    @Test
+    fun sessionSixDaysAgoCountsAndSevenDaysAgoDoesNot() {
+        val sessions = listOf(
+            session(1, "SevenDaysAgo", "2026-03-13T02:00:00Z", "2026-03-13T04:00:00Z"),
+            session(2, "SixDaysAgo", "2026-03-14T02:00:00Z", "2026-03-14T03:00:00Z"),
+        )
+
+        val report = analyzer.analyze(sessions, AnalysisPeriod.WEEK, now)
+
+        assertEquals(Duration.ofHours(1), report.total)
+        assertEquals(Duration.ofHours(1), report.weekTotal)
+        assertEquals(1, report.sessionCount)
+        assertEquals(LocalDate.of(2026, 3, 14), report.dailySeries.first().date)
+        assertEquals(Duration.ofHours(1), report.dailySeries.first().duration)
     }
 
     @Test
@@ -172,7 +277,57 @@ class SessionAnalyzerTest {
         val weekday = analyzer.analyze(sessions, AnalysisPeriod.MONTH, now).busiestWeekday
 
         assertEquals(DayOfWeek.SATURDAY, weekday?.dayOfWeek)
+        assertEquals(Duration.ofHours(1), weekday?.average)
+    }
+
+    @Test
+    fun busiestWeekdayPrefersSteadyFridaysOverOneBusySaturday() {
+        val laterNow = Instant.parse("2026-03-28T15:00:00Z")
+        val sessions = listOf(
+            session(1, "Saturday", "2026-03-07T02:00:00Z", "2026-03-07T07:00:00Z"),
+            session(2, "Friday", "2026-03-06T02:00:00Z", "2026-03-06T04:00:00Z"),
+            session(3, "Friday", "2026-03-13T02:00:00Z", "2026-03-13T04:00:00Z"),
+            session(4, "Friday", "2026-03-20T02:00:00Z", "2026-03-20T04:00:00Z"),
+            session(5, "Friday", "2026-03-27T02:00:00Z", "2026-03-27T04:00:00Z"),
+        )
+
+        val weekday = analyzer.analyze(sessions, AnalysisPeriod.MONTH, laterNow).busiestWeekday
+
+        assertEquals(DayOfWeek.FRIDAY, weekday?.dayOfWeek)
         assertEquals(Duration.ofHours(2), weekday?.average)
+    }
+
+    @Test
+    fun busiestWeekdayBreaksTieTowardsMonday() {
+        val sessions = listOf(
+            session(1, "Sunday", "2026-03-01T02:00:00Z", "2026-03-01T03:00:00Z"),
+            session(2, "Monday", "2026-03-02T02:00:00Z", "2026-03-02T03:00:00Z"),
+        )
+
+        val weekday = analyzer.analyze(sessions, AnalysisPeriod.MONTH, now).busiestWeekday
+
+        assertEquals(DayOfWeek.MONDAY, weekday?.dayOfWeek)
+        assertEquals(Duration.ofMinutes(20), weekday?.average)
+    }
+
+    @Test
+    fun busiestWeekdayReturnsNullWhenThereIsNoActivity() {
+        val weekday = analyzer.analyze(emptyList(), AnalysisPeriod.MONTH, now).busiestWeekday
+
+        assertNull(weekday)
+    }
+
+    @Test
+    fun busiestWeekdayHandlesWeekdayOccurringOnceInShortRange() {
+        val earlyNow = Instant.parse("2026-03-02T15:00:00Z")
+        val sessions = listOf(
+            session(1, "Sunday", "2026-03-01T02:00:00Z", "2026-03-01T05:00:00Z"),
+        )
+
+        val weekday = analyzer.analyze(sessions, AnalysisPeriod.MONTH, earlyNow).busiestWeekday
+
+        assertEquals(DayOfWeek.SUNDAY, weekday?.dayOfWeek)
+        assertEquals(Duration.ofHours(3), weekday?.average)
     }
 
     @Test

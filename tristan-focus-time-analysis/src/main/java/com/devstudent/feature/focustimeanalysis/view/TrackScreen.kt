@@ -31,13 +31,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
@@ -49,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,25 +65,33 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.devstudent.feature.focustimeanalysis.model.Session
 import com.devstudent.feature.focustimeanalysis.model.format.TimeFormatter
+import com.devstudent.feature.focustimeanalysis.model.sensor.PhonePosture
 import com.devstudent.feature.focustimeanalysis.view.components.BarChart
 import com.devstudent.feature.focustimeanalysis.view.components.ChartBar
 import com.devstudent.feature.focustimeanalysis.view.components.TimerRing
 import com.devstudent.feature.focustimeanalysis.view.theme.FocusColors
 import com.devstudent.feature.focustimeanalysis.view.theme.FocusEaseOut
+import com.devstudent.feature.focustimeanalysis.view.theme.FocusTheme
 import com.devstudent.feature.focustimeanalysis.viewmodel.DayHistory
+import com.devstudent.feature.focustimeanalysis.viewmodel.HistoryEntry
 import com.devstudent.feature.focustimeanalysis.viewmodel.TrackUiState
 import com.devstudent.feature.focustimeanalysis.viewmodel.TrackViewModel
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
@@ -90,6 +101,11 @@ fun TrackRoute(modifier: Modifier = Modifier) {
     val viewModel: TrackViewModel = viewModel(factory = TrackViewModel.Factory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.refresh() }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onScreenResumed()
+        onPauseOrDispose { viewModel.onScreenPaused() }
+    }
+    KeepScreenOn(enabled = uiState.posture != null)
     TrackScreen(
         uiState = uiState,
         onStart = viewModel::start,
@@ -101,6 +117,15 @@ fun TrackRoute(modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun KeepScreenOn(enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, enabled) {
+        view.keepScreenOn = enabled
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+@Composable
 fun TrackScreen(
     uiState: TrackUiState,
     onStart: (String) -> Unit,
@@ -108,38 +133,54 @@ fun TrackScreen(
     onDiscard: () -> Unit,
     onSeedDemoData: () -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
-            .padding(top = 20.dp, bottom = 40.dp),
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        state = listState,
+        contentPadding = PaddingValues(start = 24.dp, top = 20.dp, end = 24.dp, bottom = 40.dp),
     ) {
-        TrackHeader(uiState)
-        Spacer(Modifier.height(24.dp))
-        TimerBlock(uiState)
-        Spacer(Modifier.height(28.dp))
-        SessionPanel(
-            uiState = uiState,
-            draft = draft,
-            onDraftChange = { draft = it },
-            onStart = { title ->
-                onStart(title)
-                draft = ""
-            },
-            onFinish = onFinish,
-            onDiscard = onDiscard,
-        )
-        if (uiState.demoEnabled) {
-            DemoDataAction(onSeed = onSeedDemoData)
+        item(key = "header") {
+            Column {
+                TrackHeader(uiState)
+                Spacer(Modifier.height(24.dp))
+                TimerBlock(uiState)
+                Spacer(Modifier.height(28.dp))
+            }
         }
-        Spacer(Modifier.height(36.dp))
-        HistorySection(uiState)
-        Spacer(Modifier.height(36.dp))
-        WeekSection(uiState)
+        item(key = "session") {
+            SessionPanel(
+                uiState = uiState,
+                draft = draft,
+                onDraftChange = { draft = it },
+                onStart = { title ->
+                    onStart(title)
+                    draft = ""
+                },
+                onFinish = onFinish,
+                onDiscard = onDiscard,
+            )
+        }
+        if (uiState.demoEnabled) {
+            item(key = "demo") { DemoDataAction(onSeed = onSeedDemoData) }
+        }
+        item(key = "recent") { RecentHeader(uiState) }
+        uiState.history.forEachIndexed { index, day ->
+            item(key = "day-${day.date}") {
+                DayHeader(day = day, today = uiState.today, showDivider = index > 0)
+            }
+            items(items = day.entries, key = { entry -> "${day.date}-${entry.session.id}" }) { entry ->
+                HistoryRow(entry)
+            }
+        }
+        item(key = "week") {
+            Column {
+                Spacer(Modifier.height(36.dp))
+                WeekSection(uiState)
+            }
+        }
     }
 }
 
@@ -179,7 +220,11 @@ private fun TimerBlock(uiState: TrackUiState) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         TimerRing(
             elapsed = uiState.elapsed,
-            caption = if (uiState.running != null) "in session" else "ready",
+            caption = when {
+                uiState.running == null -> "ready"
+                uiState.posture == PhonePosture.FACE_DOWN -> "focus mode"
+                else -> "in session"
+            },
             active = uiState.running != null,
         )
         Spacer(Modifier.height(16.dp))
@@ -218,6 +263,7 @@ private fun SessionPanel(
         } else {
             RunningSession(
                 running = running,
+                posture = uiState.posture,
                 zone = uiState.zone,
                 onFinish = onFinish,
                 onDiscard = onDiscard,
@@ -270,7 +316,7 @@ private fun NewSessionForm(
                             Text(
                                 text = "Thesis chapter 3",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = FocusColors.Muted.copy(alpha = 0.55f),
+                                color = FocusColors.MutedStrong,
                             )
                         }
                         innerTextField()
@@ -307,6 +353,7 @@ private fun StartSessionButton(enabled: Boolean, onClick: () -> Unit) {
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = ripple(color = FocusColors.OnAccent),
+                role = Role.Button,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -323,6 +370,7 @@ private fun StartSessionButton(enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun RunningSession(
     running: Session,
+    posture: PhonePosture?,
     zone: ZoneId,
     onFinish: () -> Unit,
     onDiscard: () -> Unit,
@@ -353,8 +401,11 @@ private fun RunningSession(
             Text(
                 text = "Started at ${TimeFormatter.time(running.start, zone)}",
                 style = MaterialTheme.typography.bodySmall,
-                color = FocusColors.Muted,
+                color = FocusColors.MutedStrong,
             )
+        }
+        if (posture != null) {
+            PostureStatus(posture = posture, pickups = running.pickups)
         }
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -362,7 +413,7 @@ private fun RunningSession(
             Spacer(Modifier.width(6.dp))
             TextButton(
                 onClick = { confirmDiscard = true },
-                colors = ButtonDefaults.textButtonColors(contentColor = FocusColors.Muted),
+                colors = ButtonDefaults.textButtonColors(contentColor = FocusColors.MutedStrong),
             ) {
                 Text("Discard", style = MaterialTheme.typography.labelLarge)
             }
@@ -394,6 +445,35 @@ private fun RunningSession(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun PostureStatus(posture: PhonePosture, pickups: Int) {
+    Column {
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = FocusColors.Accent.copy(alpha = 0.16f))
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AnimatedContent(
+                targetState = posture,
+                modifier = Modifier.weight(1f),
+                transitionSpec = { fadeIn(tween(220, easing = FocusEaseOut)) togetherWith fadeOut(tween(140)) },
+                label = "posture",
+            ) { value ->
+                Text(
+                    text = postureMessage(value),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = if (value == PhonePosture.PICKED_UP) FocusColors.AccentText else FocusColors.Ink,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = pickupLabel(pickups),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = FocusColors.MutedStrong,
+            )
+        }
     }
 }
 
@@ -438,6 +518,7 @@ private fun ActionPill(text: String, onClick: () -> Unit) {
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = FocusColors.OnAccent),
+                role = Role.Button,
                 onClick = onClick,
             )
             .heightIn(min = 48.dp)
@@ -526,36 +607,38 @@ private fun WeekSection(uiState: TrackUiState) {
 }
 
 @Composable
-private fun HistorySection(uiState: TrackUiState) {
-    SectionHeader(
-        title = "Recent",
-        trailing = if (uiState.history.isEmpty()) null else "Past 7 days",
-    )
-    Spacer(Modifier.height(8.dp))
-    if (uiState.history.isEmpty()) {
-        Text(
-            text = "Finish a session and it will show up here, day by day.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = FocusColors.Muted,
-            modifier = Modifier.padding(vertical = 8.dp),
+private fun RecentHeader(uiState: TrackUiState) {
+    Column {
+        Spacer(Modifier.height(36.dp))
+        SectionHeader(
+            title = "Recent",
+            trailing = if (uiState.history.isEmpty()) null else "Past 7 days",
         )
-    } else {
-        uiState.history.forEachIndexed { index, day ->
-            if (index > 0) {
-                HorizontalDivider(
-                    color = FocusColors.Hairline,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-            DayLedger(day = day, today = uiState.today)
+        Spacer(Modifier.height(8.dp))
+        if (uiState.history.isEmpty()) {
+            Text(
+                text = "Finish a session and it will show up here, day by day.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = FocusColors.Muted,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun DayLedger(day: DayHistory, today: LocalDate) {
-    Column(Modifier.padding(top = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+private fun DayHeader(day: DayHistory, today: LocalDate, showDivider: Boolean) {
+    Column {
+        if (showDivider) {
+            HorizontalDivider(
+                color = FocusColors.Hairline,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        Row(
+            modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = TimeFormatter.dayLabel(day.date, today),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -568,35 +651,72 @@ private fun DayLedger(day: DayHistory, today: LocalDate) {
                 color = FocusColors.Muted,
             )
         }
-        Spacer(Modifier.height(6.dp))
-        day.entries.forEach { entry ->
-            Row(
-                modifier = Modifier.padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = entry.session.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = FocusColors.Ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (entry.session.isRunning) {
-                        Text(
-                            text = "In progress",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = FocusColors.AccentText,
-                        )
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
+    }
+}
+
+@Composable
+private fun HistoryRow(entry: HistoryEntry) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = entry.session.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = FocusColors.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (entry.session.isRunning) {
                 Text(
-                    text = TimeFormatter.duration(entry.duration),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                    color = FocusColors.Muted,
+                    text = "In progress",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = FocusColors.AccentText,
+                )
+            } else if (entry.session.pickups > 0) {
+                Text(
+                    text = pickupLabel(entry.session.pickups),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = FocusColors.MutedStrong,
                 )
             }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = TimeFormatter.duration(entry.duration),
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            color = FocusColors.Muted,
+        )
+    }
+}
+
+@Preview(name = "History rows", showBackground = true, backgroundColor = 0xFFF4EFE6, widthDp = 360)
+@Composable
+private fun HistoryRowPreview() {
+    val start = Instant.parse("2026-12-14T02:00:00Z")
+    FocusTheme {
+        Column(Modifier.padding(horizontal = 24.dp)) {
+            HistoryRow(
+                HistoryEntry(
+                    session = Session(1, "PAM final project", start, start.plusSeconds(5_700), pickups = 2),
+                    duration = Duration.ofMinutes(95),
+                ),
+            )
+            HistoryRow(
+                HistoryEntry(
+                    session = Session(2, "Thesis chapter 3", start.plusSeconds(7_200), start.plusSeconds(9_000)),
+                    duration = Duration.ofMinutes(30),
+                ),
+            )
+            HistoryRow(
+                HistoryEntry(
+                    session = Session(3, "Database lab", start.plusSeconds(10_800), null),
+                    duration = Duration.ofMinutes(12),
+                ),
+            )
         }
     }
 }
@@ -618,6 +738,18 @@ private fun SectionHeader(title: String, trailing: String? = null) {
             )
         }
     }
+}
+
+private fun postureMessage(posture: PhonePosture): String = when (posture) {
+    PhonePosture.WAITING -> "Put your phone face down"
+    PhonePosture.FACE_DOWN -> "Face down, focus mode on"
+    PhonePosture.PICKED_UP -> "Picked up. Put it back face down"
+}
+
+private fun pickupLabel(pickups: Int): String = when (pickups) {
+    0 -> "No pickups"
+    1 -> "1 pickup"
+    else -> "$pickups pickups"
 }
 
 private fun todaySummary(uiState: TrackUiState): String = when {

@@ -45,6 +45,7 @@ import com.devstudent.feature.focustimeanalysis.model.analysis.WeekTotal
 import com.devstudent.feature.focustimeanalysis.model.format.TimeFormatter
 import com.devstudent.feature.focustimeanalysis.view.components.BarChart
 import com.devstudent.feature.focustimeanalysis.view.components.ChartBar
+import com.devstudent.feature.focustimeanalysis.view.components.TrendLine
 import com.devstudent.feature.focustimeanalysis.view.theme.FocusColors
 import com.devstudent.feature.focustimeanalysis.viewmodel.InsightsUiState
 import com.devstudent.feature.focustimeanalysis.viewmodel.InsightsViewModel
@@ -213,7 +214,7 @@ private fun BestDayBlock(best: DayTotal?, total: Duration, period: AnalysisPerio
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "${share(best, total)}% of your focus this ${period.noun}",
+            text = "${share(best, total)}% of your focus ${period.noun}",
             style = MaterialTheme.typography.bodySmall,
             color = FocusColors.Muted,
         )
@@ -227,12 +228,16 @@ private fun FocusLedger(report: InsightsReport) {
     Column {
         Kicker("TOTALS")
         Spacer(Modifier.height(4.dp))
-        LedgerRow(label = "This week", value = TimeFormatter.duration(report.weekTotal))
+        LedgerRow(label = "Last 7 days", value = TimeFormatter.duration(report.weekTotal))
         LedgerRow(label = "This month", value = TimeFormatter.duration(report.monthTotal))
         LedgerRow(
             label = "Daily average",
             value = TimeFormatter.duration(report.dailyAverage),
             caption = "Across ${report.daysElapsed} days",
+        )
+        LedgerRow(
+            label = "7-day average",
+            value = TimeFormatter.duration(report.latestMovingAverage ?: Duration.ZERO),
         )
         LedgerRow(label = "Active days", value = "${report.activeDays} of ${report.daysElapsed}")
         LedgerRow(label = "Sessions", value = report.sessionCount.toString())
@@ -272,6 +277,15 @@ private fun FocusLedger(report: InsightsReport) {
                 caption = TimeFormatter.duration(activity.duration),
             )
         }
+        LedgerRow(
+            label = "Pickups per hour",
+            value = String.format(locale, "%.1f", report.pickupsPerHour),
+            caption = when (report.pickups) {
+                0 -> "No pickups"
+                1 -> "1 pickup in total"
+                else -> "${report.pickups} pickups in total"
+            },
+        )
     }
 }
 
@@ -294,7 +308,7 @@ private fun LedgerRow(label: String, value: String, caption: String? = null) {
                 Text(
                     text = caption,
                     style = MaterialTheme.typography.bodySmall,
-                    color = FocusColors.Muted.copy(alpha = 0.85f),
+                    color = FocusColors.MutedStrong,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -362,6 +376,26 @@ private fun ChartBlock(uiState: InsightsUiState, report: InsightsReport) {
         )
         Spacer(Modifier.height(18.dp))
         BarChart(bars = bars, modifier = Modifier.fillMaxWidth().height(150.dp))
+
+        val movingAverage = report.movingAverage
+        if (movingAverage.size >= 2 && movingAverage.any { !it.average.isZero }) {
+            Spacer(Modifier.height(28.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "7-day trend",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = FocusColors.Ink,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = TimeFormatter.duration(report.latestMovingAverage ?: Duration.ZERO),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = FocusColors.Muted,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            TrendLine(points = movingAverage, modifier = Modifier.fillMaxWidth().height(120.dp))
+        }
     }
 }
 
@@ -395,7 +429,7 @@ private fun EmptyInsights(uiState: InsightsUiState, onOpenTrack: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "${uiState.period.label} starts empty",
+            text = "Nothing tracked ${uiState.period.noun} yet",
             style = MaterialTheme.typography.bodySmall,
             color = FocusColors.Muted,
         )

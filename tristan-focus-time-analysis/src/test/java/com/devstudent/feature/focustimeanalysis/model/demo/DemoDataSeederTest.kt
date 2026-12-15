@@ -49,6 +49,29 @@ class DemoDataSeederTest {
     }
 
     @Test
+    fun pickupsStayWithinTheGeneratedRate() {
+        val sessions = seeder.generate(now, zone)
+
+        sessions.forEach { session ->
+            val hours = session.durationAt(now).toMinutes() / 60.0
+            assertTrue(session.pickups >= 0)
+            assertTrue("too many pickups in ${session.title}", session.pickups <= hours * 2.5)
+        }
+        assertTrue(sessions.any { it.pickups > 0 })
+        assertTrue(sessions.any { it.pickups == 0 })
+    }
+
+    @Test
+    fun pickupsDoNotChangeTheGeneratedTimes() {
+        val sessions = seeder.generate(now, zone)
+
+        assertEquals(108, sessions.size)
+        assertEquals(Instant.parse("2026-09-09T03:40:00Z"), sessions.first().start)
+        assertEquals(Instant.parse("2026-12-08T10:28:00Z"), sessions.last().end)
+        assertEquals(387_317_455_980_000L, sessions.sumOf { it.start.toEpochMilli() + it.end!!.toEpochMilli() })
+    }
+
+    @Test
     fun nothingIsGeneratedBeforeTheQuarterStarts() {
         val start = now.atZone(zone).toLocalDate().minusMonths(3)
         val sessions = seeder.generate(now, zone)

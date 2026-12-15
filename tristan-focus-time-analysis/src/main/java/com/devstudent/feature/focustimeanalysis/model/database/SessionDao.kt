@@ -26,6 +26,9 @@ interface SessionDao {
     @Query("UPDATE sessions SET endEpochMillis = :endEpochMillis WHERE id = :id")
     suspend fun finish(id: Long, endEpochMillis: Long)
 
+    @Query("UPDATE sessions SET pickups = pickups + 1 WHERE id = :id")
+    suspend fun addPickup(id: Long)
+
     @Query("UPDATE sessions SET endEpochMillis = :endEpochMillis WHERE endEpochMillis IS NULL")
     suspend fun finishRunning(endEpochMillis: Long)
 }
