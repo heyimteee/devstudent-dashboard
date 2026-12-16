@@ -24,7 +24,7 @@ class WeatherConditionsViewModel : ViewModel() {
     private var checkJob: Job? = null
 
     fun onCityChange(city: String) {
-        _uiState.update { it.copy(city = city) }
+        _uiState.update { it.copy(city = city, errorMessage = null) }
     }
 
     fun check() {
@@ -63,7 +63,7 @@ class WeatherConditionsViewModel : ViewModel() {
                         else -> "Gagal memuat cuaca (HTTP ${e.code()})"
                     }
                 )
-            } catch (e: IOException) {
+            } catch (_: IOException) {
                 showError("Tidak ada koneksi internet")
             } catch (e: Exception) {
                 showError("Gagal memuat cuaca: ${e.message}")

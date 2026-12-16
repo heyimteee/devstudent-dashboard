@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -54,6 +55,8 @@ import com.devstudent.feature.weatherconditions.viewmodel.CommuteAdvice
 import com.devstudent.feature.weatherconditions.viewmodel.RideSafety
 import com.devstudent.feature.weatherconditions.viewmodel.WeatherConditionsUiState
 
+private val PopularCities = listOf("Malang", "Surabaya", "Jakarta", "Bandung", "Yogyakarta")
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WeatherConditionsScreen(
@@ -62,8 +65,6 @@ fun WeatherConditionsScreen(
     onCityChange: (String) -> Unit = {},
     onCheck: () -> Unit = {},
 ) {
-    val popularCities = listOf("Malang", "Surabaya", "Jakarta", "Bandung", "Yogyakarta")
-
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -128,12 +129,12 @@ fun WeatherConditionsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        popularCities.forEach { city ->
+                        PopularCities.forEach { city ->
                             val isSelected = uiState.city.equals(city, ignoreCase = true)
                             AssistChip(
                                 onClick = {
                                     onCityChange(city)
-                                    if (!uiState.isLoading) onCheck()
+                                    onCheck()
                                 },
                                 label = { Text(city) },
                                 colors = AssistChipDefaults.assistChipColors(
@@ -343,31 +344,31 @@ fun WeatherConditionsScreen(
 
 @Composable
 private fun AdviceHeroCard(advice: CommuteAdvice) {
-    val (backgroundColor, textColor, icon, label) = when (advice.safety) {
-        RideSafety.SAFE -> Quadruple(
-            Color(0xFFE8F5E9),
-            Color(0xFF1B5E20),
-            Icons.Default.CheckCircle,
-            "AMAN"
+    val style = when (advice.safety) {
+        RideSafety.SAFE -> SafetyStyle(
+            backgroundColor = Color(0xFFE8F5E9),
+            textColor = Color(0xFF1B5E20),
+            icon = Icons.Default.CheckCircle,
+            label = "AMAN"
         )
-        RideSafety.CAUTION -> Quadruple(
-            Color(0xFFFFF3E0),
-            Color(0xFFE65100),
-            Icons.Default.Warning,
-            "PERHATIAN"
+        RideSafety.CAUTION -> SafetyStyle(
+            backgroundColor = Color(0xFFFFF3E0),
+            textColor = Color(0xFFE65100),
+            icon = Icons.Default.Warning,
+            label = "PERHATIAN"
         )
-        RideSafety.DANGEROUS -> Quadruple(
-            Color(0xFFFFEBEE),
-            Color(0xFFB71C1C),
-            Icons.Default.Warning,
-            "BAHAYA"
+        RideSafety.DANGEROUS -> SafetyStyle(
+            backgroundColor = Color(0xFFFFEBEE),
+            textColor = Color(0xFFB71C1C),
+            icon = Icons.Default.Warning,
+            label = "BAHAYA"
         )
     }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = backgroundColor),
+        colors = CardDefaults.cardColors(containerColor = style.backgroundColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
         Column(
@@ -384,9 +385,9 @@ private fun AdviceHeroCard(advice: CommuteAdvice) {
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        imageVector = icon,
+                        imageVector = style.icon,
                         contentDescription = null,
-                        tint = textColor,
+                        tint = style.textColor,
                         modifier = Modifier.size(32.dp)
                     )
                     Spacer(Modifier.width(12.dp))
@@ -394,20 +395,20 @@ private fun AdviceHeroCard(advice: CommuteAdvice) {
                         text = advice.title,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = textColor
+                        color = style.textColor
                     )
                 }
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = textColor.copy(alpha = 0.15f),
+                    color = style.textColor.copy(alpha = 0.15f),
                     modifier = Modifier.padding(start = 8.dp)
                 ) {
                     Text(
-                        text = label,
+                        text = style.label,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = textColor,
+                        color = style.textColor,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
@@ -430,7 +431,7 @@ private fun AdviceHeroCard(advice: CommuteAdvice) {
                                 Icon(
                                     imageVector = Icons.Default.Info,
                                     contentDescription = null,
-                                    tint = textColor,
+                                    tint = style.textColor,
                                     modifier = Modifier
                                         .size(18.dp)
                                         .padding(top = 2.dp)
@@ -556,11 +557,11 @@ private fun WeatherSlotCard(slot: WeatherSlot) {
     }
 }
 
-private data class Quadruple<A, B, C, D>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D
+private data class SafetyStyle(
+    val backgroundColor: Color,
+    val textColor: Color,
+    val icon: ImageVector,
+    val label: String,
 )
 
 @Preview(showBackground = true)
