@@ -199,6 +199,7 @@ fun WeatherConditionsScreen(
                                         onCityChange(city)
                                         onCheck()
                                     }
+                                    .heightIn(min = 48.dp)
                                     .padding(horizontal = 14.dp, vertical = 6.dp)
                             ) {
                                 Text(
@@ -415,7 +416,7 @@ private fun HeaderBanner() {
             .fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
             .background(HeaderBgColor)
-            .heightIn(min = 150.dp)
+            .heightIn(min = 100.dp, max = 150.dp)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val width = size.width
@@ -658,12 +659,12 @@ private fun TimelineWeatherRow(
             Text(
                 text = "💧 ${slot.rainChancePercent}%",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                color = TextSecondaryColor
+                color = if (slot.rainChancePercent >= 50) AccentRustColor else TextSecondaryColor
             )
             Text(
                 text = "💨 ${slot.windKmh} km/j",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                color = TextSecondaryColor
+                color = if (slot.windKmh >= 30) AccentRustColor else TextSecondaryColor
             )
         }
     }
