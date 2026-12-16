@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -50,6 +52,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -111,14 +115,15 @@ fun WeatherConditionsScreen(
                         color = TextPrimaryColor
                     )
 
-                    // Input Box
+                    // Input Box with accessibility label
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .background(CardInputBgColor)
-                            .padding(horizontal = 14.dp),
+                            .padding(horizontal = 14.dp)
+                            .semantics { contentDescription = "City name" },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -133,7 +138,7 @@ fun WeatherConditionsScreen(
                                 Text(
                                     text = "Masukkan nama kota...",
                                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                                    color = TextSecondaryColor.copy(alpha = 0.7f)
+                                    color = TextPrimaryColor.copy(alpha = 0.6f)
                                 )
                             }
                             BasicTextField(
@@ -169,7 +174,7 @@ fun WeatherConditionsScreen(
                         }
                     }
 
-                    // Popular Cities Horizontal Chips
+                    // Popular Cities Chips with 48dp min height
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -187,13 +192,15 @@ fun WeatherConditionsScreen(
 
                             Box(
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(chipBg)
                                     .clickable {
                                         onCityChange(city)
                                         onCheck()
                                     }
-                                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = city,
@@ -409,7 +416,7 @@ private fun HeaderBanner() {
             .fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
             .background(HeaderBgColor)
-            .height(150.dp)
+            .heightIn(min = 100.dp, max = 150.dp)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val width = size.width
@@ -444,20 +451,10 @@ private fun HeaderBanner() {
                 text = "PERJALANAN & CUACA",
                 style = MaterialTheme.typography.labelSmall.copy(
                     letterSpacing = 1.2.sp,
-                    fontSize = 10.sp
+                    fontSize = 11.sp
                 ),
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFC7A792)
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Commute & Rain\nAdvisor",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 24.sp,
-                    lineHeight = 28.sp
-                ),
-                fontWeight = FontWeight.Bold,
-                color = Color.White
             )
         }
     }
@@ -534,16 +531,29 @@ private fun AdviceCard(
                 )
             }
 
-            if (advice.tips.isNotEmpty()) {
-                val tipsCombined = advice.tips.joinToString(" ")
-                Text(
-                    text = tipsCombined,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp
-                    ),
-                    color = style.textColor.copy(alpha = 0.9f)
-                )
+            advice.tips.forEach { tip ->
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier.padding(top = 2.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = style.textColor,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .padding(top = 1.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = tip,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
+                        ),
+                        color = style.textColor.copy(alpha = 0.9f)
+                    )
+                }
             }
         }
     }
@@ -560,7 +570,7 @@ private fun TimelineWeatherRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp),
+            .heightIn(min = 64.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // --- Timeline Line & Node ---
@@ -605,13 +615,13 @@ private fun TimelineWeatherRow(
 
         Spacer(Modifier.width(4.dp))
 
-        // Time Text
+        // Time Text with scale-safe widthIn
         Text(
             text = slot.time,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
             fontWeight = FontWeight.Bold,
             color = AccentRustColor,
-            modifier = Modifier.width(46.dp)
+            modifier = Modifier.widthIn(min = 46.dp)
         )
 
         Spacer(Modifier.width(8.dp))
@@ -640,7 +650,10 @@ private fun TimelineWeatherRow(
             )
         }
 
-        // Metrics (Rain & Wind)
+        // Metrics (Rain & Wind with threshold emphasis)
+        val rainColor = if (slot.rainChancePercent >= 50) AccentRustColor else TextSecondaryColor
+        val windColor = if (slot.windKmh >= 30) AccentRustColor else TextSecondaryColor
+
         Column(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -648,12 +661,14 @@ private fun TimelineWeatherRow(
             Text(
                 text = "💧 ${slot.rainChancePercent}%",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                color = TextSecondaryColor
+                fontWeight = if (slot.rainChancePercent >= 50) FontWeight.Bold else FontWeight.Normal,
+                color = rainColor
             )
             Text(
                 text = "💨 ${slot.windKmh} km/j",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                color = TextSecondaryColor
+                fontWeight = if (slot.windKmh >= 30) FontWeight.Bold else FontWeight.Normal,
+                color = windColor
             )
         }
     }
@@ -717,9 +732,48 @@ private data class SafetyStyle(
     val label: String,
 )
 
-@Preview(showBackground = true)
+@Preview(name = "Empty State", showBackground = true)
 @Composable
-private fun WeatherConditionsScreenPreview() {
+private fun WeatherConditionsScreenEmptyPreview() {
+    MaterialTheme {
+        WeatherConditionsScreen(
+            uiState = WeatherConditionsUiState(
+                city = "Surabaya",
+                slots = emptyList()
+            )
+        )
+    }
+}
+
+@Preview(name = "Loading State", showBackground = true)
+@Composable
+private fun WeatherConditionsScreenLoadingPreview() {
+    MaterialTheme {
+        WeatherConditionsScreen(
+            uiState = WeatherConditionsUiState(
+                city = "Surabaya",
+                isLoading = true
+            )
+        )
+    }
+}
+
+@Preview(name = "Error State", showBackground = true)
+@Composable
+private fun WeatherConditionsScreenErrorPreview() {
+    MaterialTheme {
+        WeatherConditionsScreen(
+            uiState = WeatherConditionsUiState(
+                city = "UnknownCity",
+                errorMessage = "Kota \"UnknownCity\" tidak ditemukan"
+            )
+        )
+    }
+}
+
+@Preview(name = "Result State", showBackground = true)
+@Composable
+private fun WeatherConditionsScreenResultPreview() {
     MaterialTheme {
         WeatherConditionsScreen(
             uiState = WeatherConditionsUiState(
@@ -728,7 +782,8 @@ private fun WeatherConditionsScreenPreview() {
                     safety = RideSafety.CAUTION,
                     title = "Hati-hati di jalan",
                     tips = listOf(
-                        "Hujan kemungkinan besar (100%), bawa jas hujan dan lindungi laptop."
+                        "Hujan kemungkinan besar (100%), bawa jas hujan dan lindungi laptop.",
+                        "Angin cukup kencang (35 km/jam), kurangi kecepatan."
                     )
                 ),
                 slots = listOf(
