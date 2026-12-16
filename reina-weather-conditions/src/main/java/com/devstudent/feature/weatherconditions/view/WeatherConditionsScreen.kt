@@ -192,6 +192,7 @@ fun WeatherConditionsScreen(
                             )
 
                             Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(chipBg)
